@@ -1,6 +1,8 @@
 //! Same consumer for the isolated candidate and the released dependency.
 #![forbid(unsafe_code)]
 
+#[path = "reads.rs"]
+mod reads;
 #[path = "../src/store/mod.rs"]
 mod store;
 #[path = "../../../tests/common/trace.rs"]
@@ -62,6 +64,8 @@ fn storage_contract() {
         (second.value, second.expires_at)
     );
     assert_ne!(first.revision, second.revision);
+
+    reads::contract();
 }
 
 type Expected<'a> = (&'a [u8], &'a [u8], Revision, Option<u64>);
