@@ -49,7 +49,7 @@
   "security": false,
   "securityReason": "",
   "size": "large",
-  "status": "pending",
+  "status": "in progress",
   "title": "Run private storage traces on a verified Farwake candidate",
   "tree": "ECS-STAGE"
 }
