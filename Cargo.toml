@@ -1,0 +1,9 @@
+[package]
+name = "sparsekv"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Rust library reserved for SparseKV, an in-memory database"
+
+[lints.rust]
+unsafe_code = "forbid"
