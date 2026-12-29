@@ -56,7 +56,7 @@
   "security": false,
   "securityReason": "",
   "size": "large",
-  "status": "pending",
+  "status": "in progress",
   "title": "Coordinate write-aside and write-through with a caller-supplied source",
   "tree": "CACHE-API"
 }

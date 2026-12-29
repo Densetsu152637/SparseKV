@@ -50,7 +50,7 @@
   "security": false,
   "securityReason": "",
   "size": "large",
-  "status": "pending",
+  "status": "in progress",
   "title": "Publish typed prepared read and resource contracts for embedded consumers",
   "tree": "READ-API"
 }
