@@ -29,7 +29,7 @@ impl Issuer {
     pub(super) fn reserve(&self, owner: Owner) -> Result<Reservation, Fault> {
         let previous = self
             .sequence
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| Fault::Busy)?;
         let instance = u128::from(self.options.instance.get()) << 64;
         let handle = Handle::new(instance | u128::from(previous + 1)).ok_or(Fault::Busy)?;
