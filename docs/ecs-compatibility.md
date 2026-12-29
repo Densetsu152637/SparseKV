@@ -1,12 +1,11 @@
 # Farwake ECS storage compatibility
 
-**ECS-00 remains open for a released pin.** SparseKV can develop against
-the standalone `farwake-ecs` API described here. The version under review,
-`0.12.0-experimental.1` (Rust 1.99, edition 2024), identifies the API
-candidate only. The [adapter manifest](../adapters/farwake/Cargo.toml)
-and [lockfile](../adapters/farwake/Cargo.lock) contain no approved
-Farwake revision yet. A successful `Kernel` import alone cannot establish
-[storage compatibility](plans/sparsekv/nodes/ecs-00.json).
+**ECS-00 is pending an owner-approved published release.** The standalone
+`farwake-ecs` API described here is a development candidate. Its version,
+`0.12.0-experimental.1` (Rust 1.99, edition 2024), cannot establish
+[storage compatibility](plans/sparsekv/nodes/ecs-00.json). Keep
+[storage integration](plans/sparsekv/nodes/ecs-01.json) pending until
+the release checks below succeed on the same approved revision.
 
 ## Dependency boundary
 
@@ -16,10 +15,10 @@ features. The candidate declares no features or dependencies in
 list are both empty. ECS requires no SQL library. SparseKV owns SQL
 parsing, binding, execution and metrics.
 
-The [release importer](../scripts/farwake.py) uses Cargo defaults for
-its Git tag. A new default could change this profile. Follow the
-[import review](farwake.md) and compare the adapter's resolved ECS node
-with the profile above before accepting a release.
+Require `default-features = false` and no requested features on the
+adapter's `farwake-ecs` dependency, including pins proposed by the
+[release importer](../scripts/farwake.py). Follow the
+[import review](farwake.md) and check the effective features too.
 
 ## Store a record
 
@@ -82,14 +81,38 @@ out of the baseline (`src/jobs.rs`, `src/jobs/plan.rs`, `src/schedule.rs`,
 
 ## Checks required on the released revision
 
-These checks are pending. The SparseKV maintainer should record the
-approved tag, resolved commit, crate version, effective features and
-results here before closing ECS-00.
+All release checks are pending. After the import workflow runs, a SparseKV
+maintainer must independently verify the published Farwake release and
+obtain owner approval for that exact pin. An empty scan, a development
+build or a successful import alone leaves ECS-00 open.
 
-- From the SparseKV root, inspect
-  `cargo metadata --locked --format-version 1 --manifest-path adapters/farwake/Cargo.toml`.
-  Match the resolved source to the approved commit and inspect the ECS
-  node's features and dependency edges. Stop on any unexplained change.
+1. Resolve the published tag through any annotated tags to the full Git
+   commit. At that commit inspect `crates/farwake-ecs/Cargo.toml`,
+   inherited workspace fields and the applicable license. Record the
+   release, tag, peeled commit, manifest, crate version, license and
+   owner approval here. Match the [adapter manifest](../adapters/farwake/Cargo.toml)
+   and [lockfile](../adapters/farwake/Cargo.lock) to that source.
+2. From the SparseKV root, inspect
+   `cargo metadata --locked --format-version 1 --manifest-path adapters/farwake/Cargo.toml`.
+   Match the resolved ECS source to the approved commit. Record effective
+   features and dependency edges. Stop if the empty profile changes.
+3. Run both consumers on that pin with
+   `cargo test --locked --manifest-path adapters/farwake/Cargo.toml --test released_kernel --test released_storage`.
+   Record the run and individual results here. Require every named test
+   below to execute and pass. Missing, ignored or filtered tests leave
+   the gate open.
+
+   | Consumer target | Required tests |
+   | --- | --- |
+   | `released_kernel` | `exported_kernel` |
+   | `released_storage` | `storage_contract`, `storage_rows`, `storage_cache`, `storage_schedule` |
+
+4. Before promoting ECS-01, independently match its resolved tag, peeled
+   commit and effective features to the approved ECS-00 record. Verify
+   both consumer results for that exact pin. Repeat the checks if it moves.
+
+### Baseline evidence to verify
+
 - In the matching Farwake checkout, run
   `cargo test --locked -p farwake-ecs --no-default-features --test kernel --test world --test query --test jobs --test schedule`.
   Confirm discovery of `late_validation_rejects_the_entire_stage_and_pending_resources`
