@@ -1,27 +1,27 @@
 {
   "acceptance": [
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-READ",
       "text": "The release storage witness executes the public Reader over real ECS rows. Binary keys, empty values, revision and nullable expiry match Kv before and after replacement, movement, deletion and entity reuse."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-READ",
       "text": "Use one observation time for multiple ordered point reads. Misses and exact-deadline expirations emit no rows. Reject oversize keys before lookup. Test a clock that advances on each observation."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-READ",
       "text": "Cancellation, timeout, a malformed entity and one-over visit, scratch or result budgets cannot return partial output or change stored rows. Assert tight bounds with a fixed projection including variable-width data."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-READ",
       "text": "With a fixed set of requested keys, growing the unrelated population leaves metered lookup visits independent of row count. Document the index cost, temporary storage and the limits of this observation."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-READ",
       "text": "Run the same storage consumer with the isolated default-features-disabled candidate. The root library, release adapter manifest and optional service acquire no unpublished dependency."
     }
@@ -37,7 +37,7 @@
   "id": "ECS-READ",
   "issues": [],
   "kind": "pr",
-  "notes": "Implement the public ReadSource contract on the existing candidate store. Reader handles preparation and binding. Read from the same entity and payload as Kv, in a bounded single-clock view on the owning thread. Keep SQL in SparseKV. Exercise it through the existing storage consumer so a release missing the implementation cannot pass. No public candidate dependency or production activation. General scans, aggregate execution and concurrent snapshots remain separate.",
+  "notes": "Implement the public ReadSource contract on the existing candidate store. Reader handles preparation and binding. Read from the same entity and payload as Kv, in a bounded single-clock view on the owning thread. Keep SQL in SparseKV. Exercise it through the existing storage consumer so a release missing the implementation cannot pass. No public candidate dependency or production activation. General scans, aggregate execution and concurrent snapshots remain separate.\n1883871c61731ffabc3bb1a3cad64029a34215a7 integrated in release/0.1.0. Joined at 5b5accf4. All ten live storage checks passed against a standalone candidate including Reader with two and 256 rows. Missing reader binding, omitted row memory and early allocation were caught by distinct failing controls. Restored checks and the storage report passed. Published release verification remains separate.",
   "paths": [
     "adapters/farwake/checks/reads.rs",
     "adapters/farwake/checks/storage.rs",
@@ -52,7 +52,7 @@
   "security": false,
   "securityReason": "",
   "size": "few-medium",
-  "status": "in progress",
+  "status": "done",
   "title": "Read keyed SQL projections from actual ECS rows",
   "tree": "ECS-READ"
 }
