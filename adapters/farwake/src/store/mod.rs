@@ -1,5 +1,7 @@
 //! Private, owner-thread storage candidate. No observers or external mutations.
 
+mod read;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Bound::{Excluded, Included};
 use std::sync::Arc;
@@ -7,6 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use farwake_ecs::world::{Bundle, Commit, Edit, World, WorldError};
 use farwake_ecs::{Entity, Placement, PoolId};
+use sparsekv::catalog::Catalog;
 use sparsekv::{
     Deadline, Delete, DeleteOutcome, Error, Get, Kv, Limits, Lookup, Put, PutOutcome, Record,
     Revision,
@@ -72,6 +75,9 @@ impl Usage {
 pub(crate) struct Store<C> {
     world: World,
     pools: Pools,
+    catalog: Catalog,
+    #[cfg(test)]
+    projected_rows: std::cell::Cell<usize>,
     index: Index,
     deadlines: BTreeMap<Deadline, BTreeSet<Entity>>,
     usage: Usage,
@@ -95,6 +101,9 @@ impl<C: Fn() -> u64> Store<C> {
         Ok(Self {
             world,
             pools,
+            catalog: Catalog::records(),
+            #[cfg(test)]
+            projected_rows: std::cell::Cell::new(0),
             index: Index::new(),
             deadlines: BTreeMap::new(),
             usage: Usage {
