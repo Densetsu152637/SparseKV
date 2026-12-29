@@ -1,0 +1,55 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "CLUSTER-SERVICE",
+      "text": "Real HTTP and WebSocket requests on one injected cluster agree with embedded results over binary keys, typed point reads and both cache modes. A caller cannot pick a different tenant. Legacy local mode remains usable."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-SERVICE",
+      "text": "A stale owner mid-request and failover with a lost response cannot duplicate an external side effect or serve an unresolved key. Reusing a logical mutation ID with altered bytes fails. A fresh transport ID does not grant new authority."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-SERVICE",
+      "text": "A saturated or stalled shard does not block another tenant on an independent shard. A disconnected stream releases transport capacity while its unresolved source effect stays fenced. Cross-shard plans fail without partial rows."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-SERVICE",
+      "text": "Document a reproducible distribution and parallel-progress experiment and its limits, required external ownership guarantees, scale-up and rollback steps and separation from future real multi-host throughput tests."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "CLUSTER-API",
+    "WS-API"
+  ],
+  "forest": "F-CLUSTER-SERVICE",
+  "group": "Service",
+  "id": "CLUSTER-SERVICE",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Plug the cluster router into the shared dispatcher, with the same private loopback boundary and independent local mode. Authentication rather than an arbitrary message determines tenant. Separate transport correlation from logical mutation identity. Admit independently per tenant and shard. Reuse one bounded codec; do not expose replication or administration over the client protocol. Use an injected multi-owner fixture, no production consensus or engine. Coordinate failed-over reads and writes through the authority contract.",
+  "paths": [
+    "README.md",
+    "docs/cluster-service.md",
+    "service/src/cluster.rs",
+    "service/src/dispatch.rs",
+    "service/src/lib.rs",
+    "service/src/protocol.rs",
+    "service/tests/cluster.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "Densetsu152637/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Broker authentication must bind each request to the correct tenant, shard and ownership epoch.",
+  "size": "large",
+  "status": "pending",
+  "title": "Exercise clustered point operations through both service adapters",
+  "tree": "CLUSTER-SERVICE"
+}

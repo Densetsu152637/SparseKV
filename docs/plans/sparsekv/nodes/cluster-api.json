@@ -1,0 +1,66 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "CLUSTER-API",
+      "text": "Pin portable binary and tenant routing vectors. Moving from two owners to four over sixteen shards changes exactly the eight selected assignments and no other key placement. Show distribution on a deterministic large sample, including a skewed workload."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-API",
+      "text": "Pause an old owner before commit. Move A to B to a new incarnation of A. Stale epochs, wrong tenant, wrong shard and an unavailable authority are refused before reading or changing data. Concurrent compare-and-swap has one winner."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-API",
+      "text": "Freeze before moving a verified cutoff. Reject stale, missing or incomplete transfer evidence. Preserve exact revision tokens and absolute expiry across a nondecreasing clock, including equality. An old snapshot cannot restore write authority."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-API",
+      "text": "A bounded per-tenant and per-shard admission test proves a saturated shard leaves an independent admitted task free to complete. Check simultaneous work with barriers, cancellation and release. No global hot-path lock or unbounded queues."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-API",
+      "text": "Carry stable operation and payload identity through write-aside and write-through. Transfer unresolved operations and reject changed replay or late completion. No source write repeats on lost acknowledgement. Unsupported source fencing refuses safely. Fill tokens and plan handles remain local."
+    },
+    {
+      "done": false,
+      "origin": "CLUSTER-API",
+      "text": "Raw, cache and typed keyed reads use the same owner and uncertainty checks. Reject unbounded fan-out. Explain rollout, drain, partition, recovery, rollback and real authority and load evidence still needed."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "CACHE-API",
+    "READ-API"
+  ],
+  "forest": "F-CLUSTER-API",
+  "group": "Contracts",
+  "id": "CLUSTER-API",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Add a usable standard-library router and scoped authority contract. Use an explicit version, stable virtual shard count, bounded placement, opaque tenant identity derived from authentication, full binary key and non-reused node incarnation. Shards progress independently. Routing is advisory. A backend must rederive placement and validate authority, incarnation and epoch in the same serialization boundary as reads and commits. Compare the full scoped key. New owners preserve revision tokens, absolute expiry, clock floor and pending mutation identities. Reject unavailable authority and unsupported effects. Keep the reference store and authority under tests. No process-local lock, exported handle, public listener or lease precheck can stand in for distributed authority. No promise of automatic high availability or linear speedup.",
+  "paths": [
+    "docs/clustering.md",
+    "src/cluster/mod.rs",
+    "src/cluster/operations.rs",
+    "src/cluster/ownership.rs",
+    "src/cluster/routing.rs",
+    "src/lib.rs",
+    "tests/cluster.rs",
+    "tests/cluster/model.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "Densetsu152637/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Tenant key separation and stale ownership at mutation boundaries.",
+  "size": "large",
+  "status": "pending",
+  "title": "Route tenant keys to virtual shards and fence stale owners at commit",
+  "tree": "CLUSTER-API"
+}

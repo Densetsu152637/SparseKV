@@ -8,6 +8,18 @@
       "title": "Coordinate write-aside and write-through with a caller-supplied source"
     },
     {
+      "id": "F-CLUSTER-API",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Route tenant keys to virtual shards and fence stale owners at commit"
+    },
+    {
+      "id": "F-CLUSTER-SERVICE",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Exercise clustered point operations through both service adapters"
+    },
+    {
       "id": "F-ECS-01",
       "pinned": false,
       "repo": "Densetsu152637/SparseKV",
@@ -318,6 +330,18 @@
       "note": "replaced ECS-IMPORT check 4",
       "op": "replace-check",
       "rev": 23
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-CLUSTER-API with CLUSTER-API",
+      "op": "forest-add",
+      "rev": 24
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-CLUSTER-SERVICE with CLUSTER-SERVICE",
+      "op": "forest-add",
+      "rev": 25
     }
   ],
   "schema": 3,

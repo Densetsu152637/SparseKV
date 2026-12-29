@@ -19,6 +19,7 @@
   "aliases": [],
   "blockedReason": "",
   "depends": [
+    "CLUSTER-SERVICE",
     "ECS-IMPORT",
     "WS-API"
   ],
