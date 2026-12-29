@@ -36,9 +36,9 @@ impl ReadOptions<'_> {
         )
     }
 
-    /// Validate a preparation just before installing the handle. Count the
-    /// plan and all scratch live together in the supplied high-water mark.
-    /// Preparing a read must not visit records.
+    /// Check the plan and its peak simultaneous storage before allocating
+    /// either the plan or any scratch. Check again before installation if
+    /// the size changes. Preparing a read must not visit records.
     pub fn prepared(
         self,
         script: &str,
@@ -152,14 +152,28 @@ impl<'a> ReadBatch<'a> {
         Ok(self)
     }
 
+    /// Check a prospective row before allocating it. Supply the total logical
+    /// data bytes excluding type tags, and the combined capacity of binary
+    /// and text buffers. Allocate exactly one cell per projected column.
+    /// Includes existing rows, live scratch and the next outer vector slot.
+    /// No bytes are charged until [`Self::push`] checks the actual buffers.
+    pub fn check_row(self, data_bytes: usize, buffer_capacity: usize) -> Result<Self, ReadError> {
+        let slots = self.next_slots()?;
+        let width = self.projection.columns().len();
+        self.output_with(width, data_bytes)?;
+        let bytes = buffer_bytes::<Value>(width)?
+            .checked_add(buffer_capacity)
+            .ok_or(ReadError::Limit(ReadResource::OwnedBytes))?;
+        self.owned_with(slots, bytes)?;
+        Ok(self)
+    }
+
     /// Stage one owned row. Validate every column and both logical and owned
     /// sizes. Account for buffer capacity even when a value is empty.
     pub fn push(mut self, row: Vec<Value>) -> Result<Self, ReadError> {
-        self.options.check()?;
-        if self.rows.len() >= self.options.limits.max_rows {
-            return Err(ReadError::Limit(ReadResource::Rows));
-        }
-        let columns = self.projection.columns();
+        let slots = self.next_slots()?;
+        let projection = self.projection;
+        let columns = projection.columns();
         if row.len() != columns.len() {
             return Err(ReadError::InvalidRow);
         }
@@ -168,14 +182,13 @@ impl<'a> ReadBatch<'a> {
             self.options.check()?;
             column.validate(value)?;
             let (data_bytes, capacity) = cell_bytes(value);
-            self.charge_output(data_bytes)?;
+            self.metrics.output_bytes = self.output_with(1, data_bytes)?;
             self.charge_row_bytes(capacity)?;
         }
 
         // Check the minimum before growing. Account for any spare slots the
         // allocator actually grants before committing the row.
-        let next_len = self.rows.len() + 1;
-        self.observe_owned(next_len.max(self.rows.capacity()))?;
+        self.observe_owned(slots)?;
         self.rows
             .try_reserve_exact(1)
             .map_err(|_| ReadError::Backend)?;
@@ -193,15 +206,24 @@ impl<'a> ReadBatch<'a> {
         })
     }
 
-    fn charge_output(&mut self, data_bytes: usize) -> Result<(), ReadError> {
-        self.metrics.output_bytes = self
-            .metrics
-            .output_bytes
+    fn next_slots(&self) -> Result<usize, ReadError> {
+        self.options.check()?;
+        let next_len = self
+            .rows
+            .len()
             .checked_add(1)
+            .filter(|&len| len <= self.options.limits.max_rows)
+            .ok_or(ReadError::Limit(ReadResource::Rows))?;
+        Ok(next_len.max(self.rows.capacity()))
+    }
+
+    fn output_with(&self, tags: usize, data_bytes: usize) -> Result<usize, ReadError> {
+        self.metrics
+            .output_bytes
+            .checked_add(tags)
             .and_then(|total| total.checked_add(data_bytes))
             .filter(|&total| total <= self.options.limits.max_output_bytes)
-            .ok_or(ReadError::Limit(ReadResource::OutputBytes))?;
-        Ok(())
+            .ok_or(ReadError::Limit(ReadResource::OutputBytes))
     }
 
     fn charge_row_bytes(&mut self, bytes: usize) -> Result<(), ReadError> {
@@ -212,12 +234,17 @@ impl<'a> ReadBatch<'a> {
         Ok(())
     }
 
-    fn observe_owned(&mut self, slots: usize) -> Result<(), ReadError> {
-        let owned = buffer_bytes::<Vec<Value>>(slots)?
+    fn owned_with(&self, slots: usize, additional: usize) -> Result<usize, ReadError> {
+        buffer_bytes::<Vec<Value>>(slots)?
             .checked_add(self.row_bytes)
             .and_then(|bytes| bytes.checked_add(self.scratch_bytes))
+            .and_then(|bytes| bytes.checked_add(additional))
             .filter(|&total| total <= self.options.limits.max_owned_bytes)
-            .ok_or(ReadError::Limit(ReadResource::OwnedBytes))?;
+            .ok_or(ReadError::Limit(ReadResource::OwnedBytes))
+    }
+
+    fn observe_owned(&mut self, slots: usize) -> Result<(), ReadError> {
+        let owned = self.owned_with(slots, 0)?;
         self.metrics.peak_owned_bytes = self.metrics.peak_owned_bytes.max(owned);
         Ok(())
     }

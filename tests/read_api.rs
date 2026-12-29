@@ -2,7 +2,7 @@
 //! Only the two exact scripts below are recognized by this fixture.
 
 use std::mem::size_of;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use sparsekv::catalog::{Catalog, CatalogError, ComponentId, LogicalType, Projection, Value};
@@ -69,45 +69,125 @@ enum AfterRow {
     Fail,
 }
 
+// Resolution and its temporary name set belong to catalog installation.
+// A preparation copies only the checked projection's boxed position slice.
+struct FixtureCatalog {
+    schema: Catalog,
+    select: Result<Projection, ReadError>,
+    with_expiry: Result<Projection, ReadError>,
+}
+
+impl FixtureCatalog {
+    fn install(schema: Catalog) -> Self {
+        let records = Catalog::records();
+        let resolve = |names: &[&str]| -> Result<Projection, ReadError> {
+            if schema.relation() != records.relation() {
+                return Err(ReadError::UnsupportedStatement);
+            }
+            for name in std::iter::once("key").chain(names.iter().copied()) {
+                if schema.column(name)? != records.column(name)? {
+                    return Err(ReadError::UnsupportedStatement);
+                }
+            }
+            Ok(schema.projection(names)?)
+        };
+        let select = resolve(&["payload", "revision"]);
+        let with_expiry = resolve(&["payload", "revision", "expires_at"]);
+        Self {
+            schema,
+            select,
+            with_expiry,
+        }
+    }
+
+    fn selection(&self, script: &str) -> Result<&Projection, ReadError> {
+        let selection = match script {
+            SELECT => &self.select,
+            WITH_EXPIRY => &self.with_expiry,
+            _ => return Err(ReadError::UnsupportedStatement),
+        };
+        selection.as_ref().map_err(|error| *error)
+    }
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Allocations {
+    plan_copies: usize,
+    scratch: usize,
+    rows: usize,
+    payloads: usize,
+}
+
 struct Consumer {
     instance: u64,
     sequence: u64,
     active: Option<PlanId>,
-    catalog: Catalog,
+    catalog: FixtureCatalog,
     lookups: usize,
+    allocations: Allocations,
     temporary_bytes: usize,
     after_row: AfterRow,
 }
 
 impl Consumer {
-    fn new(instance: u64) -> Self {
+    fn new() -> Self {
+        // Every fixture lifetime gets its own namespace, even after drop.
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let instance = NEXT
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .expect("fixture instance space exhausted");
         Self {
             instance,
             sequence: 0,
             active: None,
-            catalog: Catalog::records(),
+            catalog: FixtureCatalog::install(Catalog::records()),
             lookups: 0,
+            allocations: Allocations::default(),
             temporary_bytes: 32,
             after_row: AfterRow::Complete,
         }
     }
 
-    fn lookup(&mut self, plan: &Plan, key: &[u8]) -> Result<Option<Vec<Value>>, ReadError> {
-        self.lookups += 1;
-        let (payload, deadline) = match key {
-            KEY => (PAYLOAD, Some(Deadline::from_millis(u64::MAX))),
-            EMPTY => (&[][..], None),
-            _ => return Ok(None),
+    fn stage<'a>(
+        &mut self,
+        plan: &Plan,
+        batch: ReadBatch<'a>,
+        payload: &[u8],
+        deadline: Option<Deadline>,
+    ) -> Result<ReadBatch<'a>, ReadError> {
+        let projection = plan.projection();
+        let expiry_selected = projection
+            .columns()
+            .any(|c| c.component == ComponentId::EXPIRES_AT);
+        let deadline_bytes = if expiry_selected && deadline.is_some() {
+            8
+        } else {
+            0
         };
-        let row = plan
-            .projection()
-            .project(&self.catalog, |component| match component {
-                ComponentId::PAYLOAD => Some(Value::Binary(payload.to_vec())),
-                ComponentId::REVISION => Some(Value::Revision(revision())),
-                ComponentId::EXPIRES_AT => deadline.map(Value::Deadline),
-                _ => panic!("unselected component"),
-            })?;
-        Ok(Some(row))
+        let data_bytes = payload
+            .len()
+            .checked_add(16 + deadline_bytes)
+            .ok_or(ReadError::Limit(ReadResource::OutputBytes))?;
+        let batch = batch.check_row(data_bytes, payload.len())?;
+
+        self.allocations.rows += 1;
+        let mut row = Vec::with_capacity(projection.columns().len());
+        for column in projection.columns() {
+            row.push(match column.component {
+                ComponentId::PAYLOAD => {
+                    if !payload.is_empty() {
+                        self.allocations.payloads += 1;
+                    }
+                    Value::Binary(payload.to_vec())
+                }
+                ComponentId::REVISION => Value::Revision(revision()),
+                ComponentId::EXPIRES_AT => deadline
+                    .map(Value::Deadline)
+                    .unwrap_or(Value::Null(LogicalType::Deadline)),
+                _ => return Err(ReadError::UnsupportedStatement),
+            });
+        }
+        batch.push(row)
     }
 }
 
@@ -116,24 +196,14 @@ impl PreparedRead for Consumer {
 
     fn prepare(&mut self, script: &str, options: ReadOptions<'_>) -> Result<Plan, ReadError> {
         options.check_script(script)?;
-        let columns: &[&str] = match script {
-            SELECT => &["payload", "revision"],
-            WITH_EXPIRY => &["payload", "revision", "expires_at"],
-            _ => return Err(ReadError::UnsupportedStatement),
-        };
-        let key = self.catalog.column("key")?;
-        if self.catalog.relation() != "records"
-            || key.component != ComponentId::KEY
-            || key.logical_type != LogicalType::Binary
-            || key.nullable
-        {
-            return Err(ReadError::UnsupportedStatement);
-        }
-        let projection = self.catalog.projection(columns)?;
-        let plan_bytes = size_of::<Plan>() + columns.len() * size_of::<usize>();
+        let selection = self.catalog.selection(script)?;
+        let plan_bytes = size_of::<Plan>() + selection.columns().len() * size_of::<usize>();
         let metrics = options.prepared(script, plan_bytes, plan_bytes)?;
         let sequence = self.sequence.checked_add(1).ok_or(ReadError::Backend)?;
         let id = PlanId::new(self.instance, sequence).ok_or(ReadError::Backend)?;
+        self.allocations.plan_copies += 1;
+        let projection = selection.clone();
+        options.check()?;
         self.sequence = sequence;
         self.active = Some(id);
         Ok(Plan {
@@ -150,14 +220,23 @@ impl PreparedRead for Consumer {
         options: ReadOptions<'_>,
     ) -> Result<ReadResult, ReadError> {
         plan.id().check(self.instance, self.active)?;
-        let batch = ReadBatch::new(plan, &self.catalog, options)?;
+        let batch = ReadBatch::new(plan, &self.catalog.schema, options)?;
         let key = options.bind_key(bindings)?;
         // One unsuccessful candidate visit followed by the actual probe.
         let batch = batch.visit(1)?.scratch(self.temporary_bytes)?;
+        if self.temporary_bytes > 0 {
+            self.allocations.scratch += 1;
+        }
         let scratch = vec![0_u8; self.temporary_bytes].into_boxed_slice();
         let mut batch = batch.visit(1)?;
-        if let Some(row) = self.lookup(plan, key)? {
-            batch = batch.push(row)?;
+        self.lookups += 1;
+        let record = match key {
+            KEY => Some((PAYLOAD, Some(Deadline::from_millis(u64::MAX)))),
+            EMPTY => Some((&[][..], None)),
+            _ => None,
+        };
+        if let Some((payload, deadline)) = record {
+            batch = self.stage(plan, batch, payload, deadline)?;
             match self.after_row {
                 AfterRow::Complete => {}
                 AfterRow::Cancel => options.cancelled.store(true, Ordering::Release),
@@ -179,7 +258,7 @@ impl PreparedRead for Consumer {
 fn rebind_binary_key_and_preserve_owned_rows_after_release() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(WITH_EXPIRY, options).unwrap();
     let id = plan.id();
     assert_eq!(
@@ -214,7 +293,7 @@ fn rebind_binary_key_and_preserve_owned_rows_after_release() {
 fn work_and_peak_memory_are_independent_of_result_count() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
     let preparation = plan.metrics();
     assert_eq!(preparation.visits, 0);
@@ -251,7 +330,7 @@ fn work_and_peak_memory_are_independent_of_result_count() {
 fn reject_write_or_invalid_bindings_without_replacing_the_plan_or_reading_data() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
     for script in [
         "DELETE FROM records",
@@ -282,8 +361,8 @@ fn reject_write_or_invalid_bindings_without_replacing_the_plan_or_reading_data()
 fn foreign_released_and_replaced_handles_cannot_touch_a_live_plan() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut first = Consumer::new(1);
-    let mut second = Consumer::new(2);
+    let mut first = Consumer::new();
+    let mut second = Consumer::new();
     let old = first.prepare(SELECT, options).unwrap();
     let other = second.prepare(SELECT, options).unwrap();
     assert_ne!(old.id(), other.id());
@@ -324,13 +403,14 @@ fn foreign_released_and_replaced_handles_cannot_touch_a_live_plan() {
 fn catalog_version_and_unselected_column_changes_both_invalidate_a_plan() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
-    let original = consumer.catalog.columns().to_vec();
+    let original = consumer.catalog.schema.columns().to_vec();
     let mut changed = original.clone();
     changed.pop();
     for (version, columns) in [(2, original), (1, changed)] {
-        consumer.catalog = Catalog::new("records", version, columns).unwrap();
+        consumer.catalog =
+            FixtureCatalog::install(Catalog::new("records", version, columns).unwrap());
         assert_eq!(
             consumer.execute(&plan, &bind(KEY), options),
             Err(ReadError::Catalog(CatalogError::StaleCatalog))
@@ -341,10 +421,147 @@ fn catalog_version_and_unselected_column_changes_both_invalidate_a_plan() {
 }
 
 #[test]
+fn a_replacement_catalog_cannot_install_an_unsupported_payload_binding() {
+    let cancelled = AtomicBool::new(false);
+    let options = options(&cancelled);
+    let mut consumer = Consumer::new();
+    let prior = consumer.prepare(SELECT, options).unwrap();
+    let mut changed = consumer.catalog.schema.columns().to_vec();
+    changed[1].component = ComponentId::new(7);
+    consumer.catalog = FixtureCatalog::install(Catalog::new("records", 2, changed).unwrap());
+    for script in [SELECT, WITH_EXPIRY] {
+        assert_eq!(
+            consumer.prepare(script, options).unwrap_err(),
+            ReadError::UnsupportedStatement
+        );
+        assert_eq!(consumer.active, Some(prior.id()));
+    }
+    assert_eq!(consumer.allocations.plan_copies, 1);
+    assert_eq!(
+        consumer.execute(&prior, &bind(KEY), options),
+        Err(ReadError::Catalog(CatalogError::StaleCatalog))
+    );
+    assert_eq!(consumer.lookups, 0);
+    consumer.release(&prior).unwrap();
+}
+
+#[test]
+fn a_restart_cannot_reactivate_a_handle_from_the_previous_lifetime() {
+    let cancelled = AtomicBool::new(false);
+    let options = options(&cancelled);
+    let old = Consumer::new().prepare(SELECT, options).unwrap();
+    let mut restarted = Consumer::new();
+    let current = restarted.prepare(SELECT, options).unwrap();
+    assert_ne!(old.id(), current.id());
+    assert_eq!(
+        restarted.execute(&old, &bind(KEY), options),
+        Err(ReadError::WrongInstance)
+    );
+    assert_eq!(restarted.release(&old), Err(ReadError::WrongInstance));
+    assert_eq!(restarted.lookups, 0);
+    assert_eq!(restarted.active, Some(current.id()));
+    restarted.release(&current).unwrap();
+}
+
+#[test]
+fn plan_storage_is_admitted_before_the_only_projection_copy() {
+    let cancelled = AtomicBool::new(false);
+    let mut options = options(&cancelled);
+    let mut consumer = Consumer::new();
+    let exact = size_of::<Plan>() + 2 * size_of::<usize>();
+    for bytes in [0, exact - 1] {
+        options.limits.max_owned_bytes = bytes;
+        assert_eq!(
+            consumer.prepare(SELECT, options).unwrap_err(),
+            ReadError::Limit(ReadResource::OwnedBytes)
+        );
+        assert_eq!(consumer.allocations, Allocations::default());
+        assert_eq!(consumer.active, None);
+    }
+    options.limits.max_owned_bytes = exact;
+    let plan = consumer.prepare(SELECT, options).unwrap();
+    assert_eq!(plan.metrics().peak_owned_bytes, exact);
+    assert_eq!(consumer.allocations.plan_copies, 1);
+    consumer.release(&plan).unwrap();
+}
+
+#[test]
+fn admit_simultaneous_scratch_cells_payload_and_slot_before_copying_data() {
+    let cancelled = AtomicBool::new(false);
+    let mut options = options(&cancelled);
+    let mut consumer = Consumer::new();
+    let plan = consumer.prepare(SELECT, options).unwrap();
+    let scratch = consumer.temporary_bytes;
+    let exact = scratch + size_of::<Vec<Value>>() + 2 * size_of::<Value>() + PAYLOAD.len();
+    for (bytes, scratch_allocations) in [(0, 0), (scratch, 1), (exact - 1, 2)] {
+        options.limits.max_owned_bytes = bytes;
+        assert_eq!(
+            consumer.execute(&plan, &bind(KEY), options),
+            Err(ReadError::Limit(ReadResource::OwnedBytes))
+        );
+        assert_eq!(
+            consumer.allocations,
+            Allocations {
+                plan_copies: 1,
+                scratch: scratch_allocations,
+                rows: 0,
+                payloads: 0,
+            }
+        );
+    }
+    options.limits.max_owned_bytes = exact;
+    let result = consumer.execute(&plan, &bind(KEY), options).unwrap();
+    assert_eq!(result.metrics().peak_owned_bytes, exact);
+    assert_eq!(result.metrics().output_bytes, 21);
+    assert_eq!(
+        consumer.allocations,
+        Allocations {
+            plan_copies: 1,
+            scratch: 3,
+            rows: 1,
+            payloads: 1,
+        }
+    );
+    consumer.release(&plan).unwrap();
+}
+
+#[test]
+fn row_preflight_includes_staged_buffers_and_checks_length_overflow() {
+    let cancelled = AtomicBool::new(false);
+    let mut options = options(&cancelled);
+    let mut consumer = Consumer::new();
+    let plan = consumer.prepare(SELECT, options).unwrap();
+    let row_size = size_of::<Vec<Value>>() + 2 * size_of::<Value>() + PAYLOAD.len();
+    options.limits.max_owned_bytes = 2 * row_size;
+    let batch = || ReadBatch::new(&plan, &consumer.catalog.schema, options).unwrap();
+    assert!(matches!(
+        batch().check_row(usize::MAX, 0),
+        Err(ReadError::Limit(ReadResource::OutputBytes))
+    ));
+    assert!(matches!(
+        batch().check_row(0, usize::MAX),
+        Err(ReadError::Limit(ReadResource::OwnedBytes))
+    ));
+    let first = batch()
+        .check_row(19, 3)
+        .unwrap()
+        .push(vec![
+            Value::Binary(PAYLOAD.to_vec()),
+            Value::Revision(revision()),
+        ])
+        .unwrap();
+    assert!(matches!(
+        first.scratch(1).unwrap().check_row(19, 3),
+        Err(ReadError::Limit(ReadResource::OwnedBytes))
+    ));
+    consumer.release(&plan).unwrap();
+}
+
+#[test]
 fn prepare_checks_inclusive_script_plan_and_memory_limits_before_installing() {
     let cancelled = AtomicBool::new(false);
     let mut options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let size = size_of::<Plan>() + 2 * size_of::<usize>();
     options.limits.max_script_bytes = SELECT.len();
     options.limits.max_plan_bytes = size;
@@ -387,7 +604,7 @@ fn prepare_checks_inclusive_script_plan_and_memory_limits_before_installing() {
 fn execution_limits_accept_the_exact_boundary_and_reject_one_more() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
     let read = consumer.execute(&plan, &bind(KEY), options).unwrap();
     let peak = read.metrics().peak_owned_bytes;
@@ -440,7 +657,7 @@ fn execution_limits_accept_the_exact_boundary_and_reject_one_more() {
 fn cancelled_or_expired_requests_fail_before_admission() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
     let expired = ReadOptions {
         deadline: Instant::now(),
@@ -471,7 +688,7 @@ fn cancelled_or_expired_requests_fail_before_admission() {
 fn cancellation_and_failure_after_staging_do_not_publish_rows() {
     let cancelled = AtomicBool::new(false);
     let options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
     consumer.after_row = AfterRow::Fail;
     assert_eq!(
@@ -491,11 +708,11 @@ fn cancellation_and_failure_after_staging_do_not_publish_rows() {
 fn a_second_invalid_or_over_budget_row_discards_the_first() {
     let cancelled = AtomicBool::new(false);
     let mut options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
     let row = || vec![Value::Binary(vec![]), Value::Revision(revision())];
     let two = |options, second| {
-        ReadBatch::new(&plan, &consumer.catalog, options)?
+        ReadBatch::new(&plan, &consumer.catalog.schema, options)?
             .push(row())?
             .push(second)?
             .finish()
@@ -532,11 +749,11 @@ fn a_second_invalid_or_over_budget_row_discards_the_first() {
 fn counter_overflow_is_a_limit_error_and_spare_bytes_count_as_owned() {
     let cancelled = AtomicBool::new(false);
     let mut options = options(&cancelled);
-    let mut consumer = Consumer::new(1);
+    let mut consumer = Consumer::new();
     let plan = consumer.prepare(SELECT, options).unwrap();
     options.limits.max_visits = u64::MAX;
     options.limits.max_owned_bytes = usize::MAX;
-    let batch = || ReadBatch::new(&plan, &consumer.catalog, options).unwrap();
+    let batch = || ReadBatch::new(&plan, &consumer.catalog.schema, options).unwrap();
     assert!(matches!(
         batch().visit(u64::MAX).unwrap().visit(1),
         Err(ReadError::Limit(ReadResource::Visits))
