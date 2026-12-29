@@ -51,6 +51,7 @@ enum Outcome {
 struct Source {
     catalog: Catalog,
     calls: usize,
+    allocated_rows: usize,
     outcome: Outcome,
     scratch: usize,
 }
@@ -59,6 +60,7 @@ fn reader(count: usize, bytes: usize) -> Reader<Source> {
     let source = Source {
         catalog: Catalog::records(),
         calls: 0,
+        allocated_rows: 0,
         outcome: Outcome::Complete,
         scratch: 0,
     };
@@ -96,13 +98,17 @@ impl ReadSource for Source {
                 }
             }
             batch = batch.check_row(buffers + scalars, buffers)?;
-            let row = projection.project(&self.catalog, |id| match id {
-                ComponentId::KEY => Some(binary(key)),
-                ComponentId::PAYLOAD => Some(binary(b"row")),
-                ComponentId::REVISION => Some(Value::Revision(Revision::new(7, 1).unwrap())),
-                ComponentId::EXPIRES_AT => None,
-                _ => Some(Value::UInt64(u64::from(id.get()))),
-            })?;
+            self.allocated_rows += 1;
+            let mut row = Vec::with_capacity(projection.columns().len());
+            for column in projection.columns() {
+                row.push(match column.component {
+                    ComponentId::KEY => binary(key),
+                    ComponentId::PAYLOAD => binary(b"row"),
+                    ComponentId::REVISION => Value::Revision(Revision::new(7, 1).unwrap()),
+                    ComponentId::EXPIRES_AT => Value::Null(LogicalType::Deadline),
+                    id => Value::UInt64(u64::from(id.get())),
+                });
+            }
             batch = batch.push(row)?;
             match self.outcome {
                 Outcome::Complete => {}
@@ -514,6 +520,28 @@ fn tighter_operation_limits_do_not_replace_or_evaluate_the_plan() {
     assert_eq!(db.execute(&live, &key, less), Err(limit));
     assert_eq!(db.source_mut().calls, 0);
     db.execute(&live, &key, exact).unwrap();
+}
+
+#[test]
+fn one_byte_key_fits_exactly_one_reference_row_slot_cell_and_byte() {
+    let cancelled = AtomicBool::new(false);
+    let mut options = options(&cancelled);
+    let mut db = reader(1, 4096);
+    let plan = db.prepare(KEY, options).unwrap();
+    let keys = [binary(b"x")];
+    let exact = size_of::<&[u8]>() + size_of::<Vec<Value>>() + size_of::<Value>() + 1;
+    options.limits.max_owned_bytes = exact;
+    let result = db.execute(&plan, &keys, options).unwrap();
+    assert_eq!(result.rows(), &[vec![binary(b"x")]]);
+    assert_eq!(result.metrics().peak_owned_bytes, exact);
+    assert_eq!(db.source_mut().allocated_rows, 1);
+
+    options.limits.max_owned_bytes = exact - 1;
+    assert_eq!(
+        db.execute(&plan, &keys, options),
+        Err(ReadError::Limit(ReadResource::OwnedBytes))
+    );
+    assert_eq!(db.source_mut().allocated_rows, 1);
 }
 
 #[test]
