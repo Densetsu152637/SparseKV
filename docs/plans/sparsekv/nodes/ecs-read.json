@@ -52,7 +52,7 @@
   "security": false,
   "securityReason": "",
   "size": "few-medium",
-  "status": "pending",
+  "status": "in progress",
   "title": "Read keyed SQL projections from actual ECS rows",
   "tree": "ECS-READ"
 }
