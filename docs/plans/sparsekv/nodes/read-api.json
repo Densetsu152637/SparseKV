@@ -1,27 +1,27 @@
 {
   "acceptance": [
     {
-      "done": false,
+      "done": true,
       "origin": "READ-API",
       "text": "An external consumer prepares and releases a typed keyed projection with separate binary bindings and preserves absent, empty, null, revision and optional deadline using the catalog."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "READ-API",
       "text": "The conformance fixture distinguishes invalid bindings, stale catalog or released plans, unsupported writes, backend failure and cancellation without reporting successful rows."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "READ-API",
       "text": "Bounds cover script and plan bytes, work, time, output and cancellation. A rejected operation exposes no partial rows. Per-operation visits and peak owned bytes remain independent of row count."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "READ-API",
       "text": "The crate builds as an ordinary dependency with no network runtime, storage engine or third-party package in its lockfile."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "READ-API",
       "text": "One typed result row after multiple visits and an empty result after a nonzero visit count prove that output cardinality does not define work. The fixture also varies peak temporary bytes at fixed row count."
     }
@@ -36,10 +36,11 @@
   "id": "READ-API",
   "issues": [],
   "kind": "pr",
-  "notes": "Share KV-02 catalog identifiers with the native read-only interface. Specify typed binary data and revision lookup, nullability, bound parameters, ownership of prepared plans, cancellation, instance and catalog validity, release and operation counters. Offer an ordinary Rust consumer example. Consumer expectations apply to storage-independent traits and checked value types now. Test fixtures stay under tests. Parser, optimizer, live execution, persistence and native service deployment remain separate.",
+  "notes": "Share KV-02 catalog identifiers with the native read-only interface. Specify typed binary data and revision lookup, nullability, bound parameters, ownership of prepared plans, cancellation, instance and catalog validity, release and operation counters. Offer an ordinary Rust consumer example. Consumer expectations apply to storage-independent traits and checked value types now. Test fixtures stay under tests. Parser, optimizer, live execution, persistence and native service deployment remain separate.\n71c5a816c88679e1474f0e12985468282d5562fc integrated in release/0.1.0. Independent review complete. Sixteen external tests passed with zero warnings. Four documentation examples passed before a test-only lifetime counter adjustment. Engine execution remains separate.",
   "paths": [
     "docs/read-api.md",
     "src/sql/api.rs",
+    "src/sql/budget.rs",
     "src/sql/mod.rs",
     "tests/read_api.rs"
   ],
@@ -50,7 +51,7 @@
   "security": false,
   "securityReason": "",
   "size": "large",
-  "status": "in progress",
+  "status": "done",
   "title": "Publish typed prepared read and resource contracts for embedded consumers",
   "tree": "READ-API"
 }

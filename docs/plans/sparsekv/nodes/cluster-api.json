@@ -60,7 +60,7 @@
   "security": true,
   "securityReason": "Tenant key separation and stale ownership at mutation boundaries.",
   "size": "large",
-  "status": "pending",
+  "status": "in progress",
   "title": "Route tenant keys to virtual shards and fence stale owners at commit",
   "tree": "CLUSTER-API"
 }

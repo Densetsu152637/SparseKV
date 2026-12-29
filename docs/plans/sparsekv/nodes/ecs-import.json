@@ -40,6 +40,8 @@
     "adapters/farwake/src/lib.rs",
     "docs/farwake.md",
     "scripts/farwake.py",
+    "scripts/farwake_proposal.py",
+    "scripts/farwake_release.py",
     "scripts/test_farwake.py"
   ],
   "prs": [],
