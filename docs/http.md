@@ -66,8 +66,8 @@ with `Bearer ` followed by the token, `Content-Type: application/cbor` and an
 exact `Content-Length`. Use the path alone. The adapter refuses query strings,
 absolute request targets, any `Origin` including `null`, transfer coding and
 content encoding. Missing, duplicate or invalid credentials cannot dispatch.
-`GET /v1/stream` and subprotocol `sparsekv.v1` are reserved for the stream
-adapter.
+For an authenticated upgrade on the same listener, use the
+[WebSocket protocol](websocket.md) with `GET /v1/stream` and `sparsekv.v1`.
 
 The [v1 decoder](../service/src/protocol/decode.rs) accepts one definite-length
 CBOR array. Use unsigned integers unless a type specifies otherwise. Byte
@@ -186,7 +186,7 @@ and 256 KiB per request and response. The default key limit is 4 KiB and
 the value limit is 240 KiB. Read budgets separately bound script, plan,
 binding, visits, rows, result and working memory. Header count is capped at
 32 with a 16 KiB HTTP buffer. The default request and I/O timers are each
-five seconds. Connections are bounded by the request ceiling plus twice the
+five seconds. HTTP exchanges are bounded by the request ceiling plus twice the
 I/O ceiling, including the reply. Excess sockets close without a reply.
 A body that exceeds the limit is refused before dispatch. A failed or
 oversized result emits no partial data.
