@@ -1,4 +1,9 @@
-use super::{Backend, Call, Caller, cache::Cached, leases::Issuer, reads::Reads};
+use super::{
+    Backend, Call,
+    cache::Cached,
+    leases::{Issuer, Owner},
+    reads::Reads,
+};
 use crate::protocol::{CacheOp, Fault, Operation, Reply};
 use sparsekv::{
     Delete, Get, Kv, Put,
@@ -55,24 +60,24 @@ impl<R: Kv + PreparedRead, C: Kv, S: Source> Local<R, C, S> {
 
     fn cache_call(
         &self,
-        caller: Caller,
+        owner: Owner,
         op: CacheOp,
         controls: ReadOptions<'_>,
     ) -> Result<Reply, Fault> {
         match op {
-            CacheOp::PutThrough(key, bytes) => self.through(caller, &key, Some(&bytes), controls),
-            CacheOp::DeleteThrough(key) => self.through(caller, &key, None, controls),
+            CacheOp::PutThrough(key, bytes) => self.through(owner, &key, Some(&bytes), controls),
+            CacheOp::DeleteThrough(key) => self.through(owner, &key, None, controls),
             other => {
                 let mut state = access(&self.cache)?;
                 controls.check()?;
-                state.apply(caller, other, &self.issuer)
+                state.apply(owner, other, &self.issuer)
             }
         }
     }
 
     fn through(
         &self,
-        caller: Caller,
+        owner: Owner,
         key: &[u8],
         value: Option<&[u8]>,
         controls: ReadOptions<'_>,
@@ -81,7 +86,7 @@ impl<R: Kv + PreparedRead, C: Kv, S: Source> Local<R, C, S> {
         let intent = {
             let mut state = access(&self.cache)?;
             controls.check()?;
-            state.start_source(caller, key, value)?
+            state.start_source(owner, key, value, controls)?
         };
 
         // No cache mutex during source I/O. Once dispatched, settle even if
@@ -132,9 +137,14 @@ where
     C: Kv + Send + 'static,
     S: Source + Send + 'static,
 {
+    fn shutdown(&self) -> Result<(), Fault> {
+        self.raw.lock().map_err(|_| Fault::Unavailable)?.shutdown()
+    }
+
     fn execute(&self, call: Call<'_>) -> Result<Reply, Fault> {
         let Call {
             caller,
+            mutation_id,
             operation,
             controls,
             ..
@@ -143,7 +153,14 @@ where
             return Err(Fault::Denied);
         }
         if let Operation::Cache(op) = operation {
-            return self.cache_call(caller, op, controls);
+            return self.cache_call(
+                Owner {
+                    caller,
+                    mutation_id,
+                },
+                op,
+                controls,
+            );
         }
 
         let mut raw = access(&self.raw)?;

@@ -38,7 +38,12 @@ only storage and authority fixtures live in tests.
    join outstanding synchronous calls. Dropping the server signals shutdown
    without waiting. Bound the duration of your store and source calls, since
    Rust cannot forcibly terminate a blocking call. Stop other users of the
-   dispatcher before shutdown. Drop its last clone to release remaining plans.
+   dispatcher before shutdown. Once workers drain, the listener runs
+   `Backend::shutdown` on a blocking thread, even if other dispatcher handles
+   exist. The default hook does nothing. The local adapter attempts release
+   once per retained plan, continues after a failure and reports a cleanup
+   error from `Server::shutdown`. Dropping an adapter alone never performs
+   synchronous release calls. An embedded owner calls the hook explicitly.
 
 There is no TLS, browser access, reverse proxy support, public listener or
 built-in account management. Keep the service on a trusted host. Rotate
@@ -104,8 +109,11 @@ Each row contains cells in projection order. A cell is `[type,value]`. Tags
 1 through 7 mean binary, revision, absolute expiry, signed 64-bit integer,
 unsigned 64-bit integer, boolean and UTF-8 text. A null keeps its declared tag.
 Only a complete successful read yields rows. A miss yields an empty array.
-Release a plan when finished. An expired plan cannot execute and the adapter
-tries to release it on the next plan operation.
+The local adapter checks a bound key against both service limits and the raw
+store's key length before execution. Release a plan when finished. A lease
+starts at installation after the backend returns. An expired plan cannot
+execute. Each new preparation attempts to reclaim at most the oldest expired
+slot and checks cancellation before and after that release.
 
 | Operation | Meaning | Payload with code 0 |
 | --- | --- | --- |
@@ -133,17 +141,26 @@ known commit with operation 16. Use 15 only when nothing can commit later.
 After a lost acknowledgement report uncertainty with 17 if the handle is
 available. Never repeat the original source write to repair the cache.
 
-1. From the same principal, capture the pending generation with 18. It retires
-   the previous write or recovery handle. A source still executing inside the
-   service must finish first. Other keys remain available.
+1. From the same principal, capture the pending generation with 18. If the
+   original write or invalidation supplied a mutation ID, include that same
+   ID on 18. A mismatched or missing ID is stale. An untagged request can
+   capture only an untagged unresolved generation or renew its recovery handle.
+   No recovery request can retire a live write handle or interrupt an active
+   source call. Report uncertainty with 17 or wait for the write lease to
+   expire. If the active source call has not returned, wait for its outcome.
+   Other keys remain available.
 2. Establish that no earlier write can still commit. Read the settled source
-   result after capturing the generation.
+   result after capturing the generation. A new recovery handle supersedes
+   the previous recovery handle. Never use a result collected for an older
+   recovery. For overlapping work, issue unique mutation IDs so a delayed
+   recovery can be distinguished from a request for a later unresolved write.
 3. Submit 19 with the fresh handle and authoritative publication. A stale
    completion cannot overwrite the repair. On a failed repair, obtain a new
    handle and a new settled result.
 
 Fill, write and recovery handles are single use and bound to the caller and
-key. A new fill supersedes the earlier fill. Lease expiry reclaims abandoned
+key. Their lease clocks start after successful admission. A new fill
+supersedes the earlier fill. Lease expiry reclaims abandoned
 fills and retires write or recovery handles. It never clears an unresolved
 write fence. A fenced key consumes a pending slot until repaired. The source
 runs outside the cache mutex. Another through-write can receive busy while
@@ -163,8 +180,11 @@ oversized result emits no partial data.
 
 The dispatcher retains admission permits until blocking work returns, even
 after disconnect. Dropping a request signals cancellation. Work still waiting
-for admission cannot subsequently mutate. After dispatch an expired mutation
-returns unknown. A disconnect or incomplete response can also hide a commit.
+for admission cannot subsequently mutate. If cancellation occurs during
+cache admission, the adapter releases the unused fence and skips the
+source call. The worker samples completion time independently of the Tokio timer.
+A late read returns expired. A late dispatched mutation returns unknown.
+A disconnect or incomplete response can also hide a commit.
 Do not replay a write on either outcome. There are no automatic retries or
 ordering guarantees across connections.
 
@@ -195,8 +215,10 @@ encoding. An encoded reply does not prove receipt.
 The [independent TCP client](../service/tests/http.rs) uses OS-assigned
 loopback ports and replays the [public key trace](../tests/common/trace.rs).
 It also exercises the shared read and cache contracts, admission, recovery,
-timeouts and shutdown. The service test invocation from the repository root
-is shown below. Its runtime result remains unverified in this change.
+timeouts and shutdown. The [gated regressions](../service/tests/http/regressions.rs)
+control slow admission, delayed polling and cleanup failures. The service
+test invocation from the repository root is shown below. Its runtime
+result remains unverified in this change.
 
 ```sh
 cargo test --manifest-path service/Cargo.toml --locked --offline --test http

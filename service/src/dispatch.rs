@@ -51,6 +51,13 @@ pub trait Backend: Send + Sync + 'static {
     /// Apply one operation or return a redacted reason. Use [`Fault::Unknown`]
     /// whenever an effect is possible but its result cannot be established.
     fn execute(&self, call: Call<'_>) -> Result<Reply, Fault>;
+
+    /// Release retained resources after admitted work drains. The listener
+    /// runs this on a blocking thread and reports errors through shutdown.
+    /// Implementations must bound cleanup work and all external calls.
+    fn shutdown(&self) -> Result<(), Fault> {
+        Ok(())
+    }
 }
 
 /// Aggregate counters only. Neither credentials nor payloads are retained.
@@ -168,13 +175,25 @@ impl Dispatcher {
                 cancelled: &signal.cancelled,
                 limits: inner.limits.read,
             };
-            inner.backend.execute(Call {
+            let mutation = request.operation.changes_state();
+            let result = inner.backend.execute(Call {
                 caller,
                 id: request.id,
                 mutation_id: request.mutation_id,
                 operation: request.operation,
                 controls,
-            })
+            });
+            // Tokio may poll a ready task before noticing an elapsed timer.
+            // Sample at completion so reactor lag cannot turn lateness into success.
+            let completed = Instant::now();
+            if completed >= deadline {
+                return Err(if mutation {
+                    Fault::Unknown
+                } else {
+                    Fault::Expired
+                });
+            }
+            result
         });
         match timeout_at(deadline.into(), task).await {
             Ok(Ok(outcome)) => outcome,
@@ -184,12 +203,20 @@ impl Dispatcher {
     }
 
     // Called after transports stop admitting requests and drop all queued work.
-    pub(crate) async fn drain(&self) {
-        let _all = self
+    pub(crate) async fn drain(self) -> Result<(), Fault> {
+        let all = self
             .0
             .workers
-            .acquire_many(self.limits().workers as u32)
-            .await;
+            .clone()
+            .acquire_many_owned(self.limits().workers as u32)
+            .await
+            .map_err(|_| Fault::Unavailable)?;
+        tokio::task::spawn_blocking(move || {
+            let _permits = all;
+            self.0.backend.shutdown()
+        })
+        .await
+        .map_err(|_| Fault::Unavailable)?
     }
 }
 

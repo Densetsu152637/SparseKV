@@ -1,13 +1,20 @@
 use super::{Caller, LocalOptions};
 use crate::protocol::{Fault, Handle};
 use std::{
+    num::NonZeroU128,
     sync::atomic::{AtomicU64, Ordering},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 pub(super) struct Issuer {
     options: LocalOptions,
     sequence: AtomicU64,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Owner {
+    pub(super) caller: Caller,
+    pub(super) mutation_id: Option<NonZeroU128>,
 }
 
 impl Issuer {
@@ -18,37 +25,54 @@ impl Issuer {
         }
     }
 
-    pub(super) fn issue(&self, caller: Caller) -> Result<Lease, Fault> {
+    // Reserve an identity before any effect, including fallible backend calls.
+    pub(super) fn reserve(&self, owner: Owner) -> Result<Reservation, Fault> {
         let previous = self
             .sequence
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| Fault::Busy)?;
         let instance = u128::from(self.options.instance.get()) << 64;
         let handle = Handle::new(instance | u128::from(previous + 1)).ok_or(Fault::Busy)?;
-        let until = Instant::now()
-            .checked_add(self.options.lease)
-            .ok_or(Fault::Busy)?;
-        Ok(Lease {
-            caller,
+        Ok(Reservation {
+            owner,
             handle,
-            until,
+            duration: self.options.lease,
         })
     }
 }
 
+pub(super) struct Reservation {
+    pub(super) owner: Owner,
+    handle: Handle,
+    duration: Duration,
+}
+
+impl Reservation {
+    // Installation starts the caller's clock after the backend has returned.
+    pub(super) fn install(self) -> Lease {
+        Lease {
+            owner: self.owner,
+            handle: self.handle,
+            duration: self.duration,
+            started: Instant::now(),
+        }
+    }
+}
+
 pub(super) struct Lease {
-    pub(super) caller: Caller,
+    pub(super) owner: Owner,
     pub(super) handle: Handle,
-    until: Instant,
+    duration: Duration,
+    started: Instant,
 }
 
 impl Lease {
     pub(super) fn live(&self) -> bool {
-        Instant::now() < self.until
+        self.started.elapsed() < self.duration
     }
 
     pub(super) fn check(&self, caller: Caller, handle: Handle) -> Result<(), Fault> {
-        if self.caller == caller && self.handle == handle && self.live() {
+        if self.owner.caller == caller && self.handle == handle && self.live() {
             Ok(())
         } else {
             Err(Fault::Stale)

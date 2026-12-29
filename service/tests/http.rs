@@ -3,6 +3,9 @@
 #[path = "../../tests/common/trace.rs"]
 mod trace;
 
+#[path = "http/regressions.rs"]
+mod regressions;
+
 use minicbor::{Decoder, Encoder, data::Type};
 use sparsekv::{
     Condition, Deadline, Delete, DeleteOutcome, Error, Expiry, Get, Kv, Lookup, Put, PutOutcome,
@@ -42,6 +45,7 @@ struct Store {
     next: u64,
     plans: HashSet<PlanId>,
     releases: Arc<AtomicUsize>,
+    hooks: regressions::Hooks,
 }
 
 impl Store {
@@ -53,6 +57,7 @@ impl Store {
             next: 0,
             plans: HashSet::new(),
             releases: Arc::default(),
+            hooks: regressions::Hooks::default(),
         }
     }
     fn now(&mut self) -> u64 {
@@ -65,6 +70,7 @@ impl Store {
 
 impl Kv for Store {
     fn limits(&self) -> sparsekv::Limits {
+        self.hooks.limits.wait();
         trace::LIMITS
     }
 
@@ -145,6 +151,7 @@ impl PreparedRead for Store {
 
     fn prepare(&mut self, script: &str, options: ReadOptions<'_>) -> Result<Plan, ReadError> {
         options.check_script(script)?;
+        self.hooks.prepare.wait();
         if script != SELECT {
             return Err(ReadError::UnsupportedStatement);
         }
@@ -164,6 +171,11 @@ impl PreparedRead for Store {
     ) -> Result<ReadResult, ReadError> {
         plan.id()
             .check(self.instance, self.plans.get(&plan.id()).copied())?;
+        self.hooks.execute.wait();
+        self.hooks
+            .saw_cancel
+            .store(options.cancelled.load(SeqCst), SeqCst);
+        options.check()?;
         let key = options.bind_key(bindings)?;
         let mut batch = ReadBatch::new(plan, &Catalog::records(), options)?.visit(1)?;
         self.now();
@@ -177,6 +189,10 @@ impl PreparedRead for Store {
     }
 
     fn release(&mut self, plan: &Plan) -> Result<(), ReadError> {
+        self.hooks.release.wait();
+        if self.hooks.fail_release.swap(false, SeqCst) {
+            return Err(ReadError::Backend);
+        }
         if !self.plans.remove(&plan.id()) {
             return Err(ReadError::ReleasedPlan);
         }
@@ -1016,25 +1032,27 @@ async fn queue_saturation_and_expiry_never_dispatch_a_waiting_write() {
     let (server, dispatcher, client) = start(backend.clone(), limits).await;
     let running = spawn_blocking(move || client.expect(&point(1, b'k'), 0));
     timeout(WAIT, arrival).await.unwrap().unwrap();
-    let queued = spawn_blocking(move || {
-        client.request(
-            "/v1/execute",
-            &client.headers(),
-            &body(&through(b"ok"), 750),
-        )
-    });
-    timeout(WAIT, async {
-        while dispatcher.metrics().submitted.load(SeqCst) < 2 {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .unwrap();
+    // Poll exactly once to occupy the waiting slot before the overflow
+    // request. Queue capacity and queue expiry have independent witnesses.
+    let waiting = protocol::decode(&body(&through(b"ok"), 5000), dispatcher.limits()).unwrap();
+    let mut queued = Box::pin(dispatcher.execute(caller(1, 1), waiting, Instant::now()));
+    assert!(
+        queued
+            .as_mut()
+            .poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+            .is_pending()
+    );
     let third = spawn_blocking(move || client.rpc(&through(b"no")))
         .await
         .unwrap();
     assert_eq!((third.status, third.code), (429, 6));
-    let expired = queued.await.unwrap();
+    drop(queued);
+    assert_eq!(dispatcher.metrics().cancelled.load(SeqCst), 1);
+    let expired = spawn_blocking(move || {
+        client.request("/v1/execute", &client.headers(), &body(&through(b"ok"), 60))
+    })
+    .await
+    .unwrap();
     assert_eq!((expired.status, expired.code), (408, 5));
     resume.send(()).unwrap();
     running.await.unwrap();

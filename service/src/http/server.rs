@@ -59,7 +59,7 @@ impl Server {
     }
 
     /// Stop accepting, cancel transport work and wait for synchronous calls
-    /// to return. Report listener and supervisor failures without request data.
+    /// to return. Report listener, supervisor and backend cleanup failures without request data.
     pub async fn shutdown(self) -> io::Result<()> {
         let _ = self.stop.send(());
         self.task
@@ -100,8 +100,12 @@ async fn serve(
     };
     drop(listener);
     clients.shutdown().await;
-    dispatcher.drain().await;
-    result
+    drop(router);
+    let cleanup = dispatcher
+        .drain()
+        .await
+        .map_err(|_| io::Error::other("backend resource cleanup failed"));
+    result.and(cleanup)
 }
 
 async fn connection(stream: TcpStream, router: Router, limits: Limits) {
