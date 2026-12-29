@@ -28,6 +28,7 @@
 
 use std::fmt;
 
+pub mod cache;
 pub mod catalog;
 mod contract;
 pub mod sql;
