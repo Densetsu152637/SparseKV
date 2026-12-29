@@ -190,7 +190,9 @@ impl PreparedRead for Store {
 
     fn release(&mut self, plan: &Plan) -> Result<(), ReadError> {
         self.hooks.release.wait();
-        if self.hooks.fail_release.swap(false, SeqCst) {
+        if self.hooks.fail_release.swap(false, SeqCst)
+            || self.hooks.blocked_plan.lock().unwrap().as_ref() == Some(&plan.id())
+        {
             return Err(ReadError::Backend);
         }
         if !self.plans.remove(&plan.id()) {

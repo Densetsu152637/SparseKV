@@ -102,7 +102,7 @@ async fn serve(
     clients.shutdown().await;
     drop(router);
     let cleanup = dispatcher
-        .drain()
+        .shutdown()
         .await
         .map_err(|_| io::Error::other("backend resource cleanup failed"));
     result.and(cleanup)

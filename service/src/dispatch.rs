@@ -54,7 +54,8 @@ pub trait Backend: Send + Sync + 'static {
 
     /// Release retained resources after admitted work drains. The listener
     /// runs this on a blocking thread and reports errors through shutdown.
-    /// Implementations must bound cleanup work and all external calls.
+    /// Implementations must bound external calls and support retry of remaining
+    /// cleanup after a failure without repeating any source writes.
     fn shutdown(&self) -> Result<(), Fault> {
         Ok(())
     }
@@ -88,6 +89,7 @@ struct Inner {
     limits: Limits,
     metrics: Metrics,
     slots: Arc<Semaphore>,
+    cleaned: AtomicBool,
     workers: Arc<Semaphore>,
 }
 
@@ -106,6 +108,7 @@ impl Dispatcher {
             limits,
             metrics: Metrics::default(),
             slots: Arc::new(Semaphore::new(limits.workers + limits.queue)),
+            cleaned: AtomicBool::new(false),
             workers: Arc::new(Semaphore::new(limits.workers)),
         })))
     }
@@ -151,16 +154,21 @@ impl Dispatcher {
         if deadline <= Instant::now() {
             return Err(Fault::Expired);
         }
-        let slot = self
-            .0
-            .slots
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| Fault::Busy)?;
+        let slot = self.0.slots.clone().try_acquire_owned().map_err(|_| {
+            if self.0.slots.is_closed() {
+                Fault::Unavailable
+            } else {
+                Fault::Busy
+            }
+        })?;
         let worker = timeout_at(deadline.into(), self.0.workers.clone().acquire_owned())
             .await
             .map_err(|_| Fault::Expired)?
             .map_err(|_| Fault::Unavailable)?;
+        // A queued request may acquire its worker after shutdown has started.
+        if self.0.slots.is_closed() {
+            return Err(Fault::Unavailable);
+        }
         let inner = self.0.clone();
         let signal = guard.signal.clone();
 
@@ -202,8 +210,13 @@ impl Dispatcher {
         }
     }
 
-    // Called after transports stop admitting requests and drop all queued work.
-    pub(crate) async fn drain(self) -> Result<(), Fault> {
+    /// Permanently close admission across all clones, wait for active calls,
+    /// and run backend cleanup on a blocking worker. A standalone dispatcher
+    /// owner must await this before dropping the last clone. A listener calls
+    /// it automatically. On error, retry this method on a retained clone.
+    /// Once successful, repeated calls are harmless.
+    pub async fn shutdown(&self) -> Result<(), Fault> {
+        self.0.slots.close();
         let all = self
             .0
             .workers
@@ -211,9 +224,16 @@ impl Dispatcher {
             .acquire_many_owned(self.limits().workers as u32)
             .await
             .map_err(|_| Fault::Unavailable)?;
+        let inner = self.0.clone();
         tokio::task::spawn_blocking(move || {
+            // Holding all permits serializes retries even if an earlier
+            // shutdown future was dropped during the blocking call.
             let _permits = all;
-            self.0.backend.shutdown()
+            if !inner.cleaned.load(Ordering::Acquire) {
+                inner.backend.shutdown()?;
+                inner.cleaned.store(true, Ordering::Release);
+            }
+            Ok(())
         })
         .await
         .map_err(|_| Fault::Unavailable)?

@@ -70,7 +70,7 @@ impl<R: Kv + PreparedRead, C: Kv, S: Source> Local<R, C, S> {
             other => {
                 let mut state = access(&self.cache)?;
                 controls.check()?;
-                state.apply(owner, other, &self.issuer)
+                state.apply(owner, other, &self.issuer, controls)
             }
         }
     }

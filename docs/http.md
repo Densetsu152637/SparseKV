@@ -45,6 +45,14 @@ only storage and authority fixtures live in tests.
    error from `Server::shutdown`. Dropping an adapter alone never performs
    synchronous release calls. An embedded owner calls the hook explicitly.
 
+Without a listener, await `Dispatcher::shutdown()` on the dispatcher that
+prepared the plans. Shutdown closes admission permanently across all clones,
+waits for active workers and runs the same cleanup hook off the Tokio reactor.
+A listener also closes its dispatcher during shutdown. Keep a dispatcher clone
+until cleanup succeeds. If shutdown reports an error, retry
+`Dispatcher::shutdown()` on that clone to release only the resources still
+held. Once successful, repeated calls return success without more releases.
+
 There is no TLS, browser access, reverse proxy support, public listener or
 built-in account management. Keep the service on a trusted host. Rotate
 credentials by replacing the listener. On a process crash, discard the cache
@@ -112,8 +120,12 @@ Only a complete successful read yields rows. A miss yields an empty array.
 The local adapter checks a bound key against both service limits and the raw
 store's key length before execution. Release a plan when finished. A lease
 starts at installation after the backend returns. An expired plan cannot
-execute. Each new preparation attempts to reclaim at most the oldest expired
-slot and checks cancellation before and after that release.
+execute. Each new preparation attempts at most one expired release and checks
+cancellation before and after that release. The adapter rotates through expired
+plans so a failed release cannot starve later ones. A failed slot remains
+charged. Other preparations can use spare capacity. A release failure that
+prevents admission is reported to the caller. Shutdown retries every retained
+slot and reports failures.
 
 | Operation | Meaning | Payload with code 0 |
 | --- | --- | --- |
@@ -143,11 +155,12 @@ available. Never repeat the original source write to repair the cache.
 
 1. From the same principal, capture the pending generation with 18. If the
    original write or invalidation supplied a mutation ID, include that same
-   ID on 18. A mismatched or missing ID is stale. An untagged request can
-   capture only an untagged unresolved generation or renew its recovery handle.
-   No recovery request can retire a live write handle or interrupt an active
-   source call. Report uncertainty with 17 or wait for the write lease to
-   expire. If the active source call has not returned, wait for its outcome.
+   ID on 18. A live write handle or active source call takes precedence
+   and returns code 20 (fenced), even for a mismatched ID. Report uncertainty
+   with 17 or wait for the write lease to expire. Wait for an active source
+   call to finish. Once the generation can be recovered, a mismatched or
+   missing required ID returns code 21 (stale). An untagged request can only
+   capture an untagged unresolved generation or renew its recovery handle.
    Other keys remain available.
 2. Establish that no earlier write can still commit. Read the settled source
    result after capturing the generation. A new recovery handle supersedes
@@ -181,8 +194,8 @@ oversized result emits no partial data.
 The dispatcher retains admission permits until blocking work returns, even
 after disconnect. Dropping a request signals cancellation. Work still waiting
 for admission cannot subsequently mutate. If cancellation occurs during
-cache admission, the adapter releases the unused fence and skips the
-source call. The worker samples completion time independently of the Tokio timer.
+cache admission, the adapter cancels the unused fill or releases the
+unused write fence before installing a handle or calling the source. The worker samples completion time independently of the Tokio timer.
 A late read returns expired. A late dispatched mutation returns unknown.
 A disconnect or incomplete response can also hide a commit.
 Do not replay a write on either outcome. There are no automatic retries or

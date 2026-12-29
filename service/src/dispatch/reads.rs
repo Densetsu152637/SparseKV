@@ -8,13 +8,17 @@ use sparsekv::{
     catalog::Value,
     sql::{PreparedRead, ReadError, ReadOptions},
 };
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    ops::Bound::{Excluded, Unbounded},
+};
 
 pub(super) struct Reads<R: PreparedRead> {
     pub(super) store: R,
-    // Serialized installations and a fixed lease duration make the lowest
-    // remaining sequence the oldest lease. Avoid scanning every live plan.
+    // Handles sort by installation. Advance past failed releases so one
+    // stuck plan cannot permanently block reclamation of its neighbours.
     plans: BTreeMap<u128, (Lease, R::Plan)>,
+    last_attempt: u128,
     capacity: usize,
 }
 
@@ -24,6 +28,7 @@ impl<R: PreparedRead + Kv> Reads<R> {
             store,
             capacity,
             plans: BTreeMap::new(),
+            last_attempt: 0,
         }
     }
 
@@ -35,9 +40,9 @@ impl<R: PreparedRead + Kv> Reads<R> {
         issuer: &Issuer,
     ) -> Result<Reply, Fault> {
         options.check_script(script)?;
-        self.reap(options)?;
+        let failure = self.reap(options)?;
         if self.plans.len() >= self.capacity {
-            return Err(Fault::Busy);
+            return Err(failure.unwrap_or(Fault::Busy));
         }
         let reservation = issuer.reserve(Owner {
             caller,
@@ -90,21 +95,35 @@ impl<R: PreparedRead + Kv> Reads<R> {
         result.map_err(Fault::from)
     }
 
-    fn reap(&mut self, options: ReadOptions<'_>) -> Result<(), Fault> {
-        // Reclaim at most one slot per preparation. No cancellation can start
-        // another release, and live reads never pay for expired neighbours.
+    fn next_expired(&self) -> Option<Handle> {
+        // Identical lease durations mean later plans are live if this one is.
+        // Wrap once to the oldest plan without scanning the live suffix.
+        self.plans
+            .range((Excluded(self.last_attempt), Unbounded))
+            .next()
+            .filter(|(_, (lease, _))| !lease.live())
+            .or_else(|| {
+                self.plans
+                    .first_key_value()
+                    .filter(|(_, (lease, _))| !lease.live())
+            })
+            .map(|(_, (lease, _))| lease.handle)
+    }
+
+    fn reap(&mut self, options: ReadOptions<'_>) -> Result<Option<Fault>, Fault> {
         options.check()?;
-        if let Some((_, (lease, _))) = self.plans.first_key_value()
-            && !lease.live()
-        {
-            let handle = lease.handle;
-            match self.retire(handle) {
-                Ok(()) | Err(Fault::Stale) => {}
-                Err(error) => return Err(error),
-            }
-        }
+        let Some(handle) = self.next_expired() else {
+            return Ok(None);
+        };
+        self.last_attempt = handle.encoded();
+        // Try one release per preparation. Failed releases still occupy a
+        // slot and surface at capacity or when shutdown retries cleanup.
+        let failure = match self.retire(handle) {
+            Ok(()) | Err(Fault::Stale) => None,
+            Err(error) => Some(error),
+        };
         options.check()?;
-        Ok(())
+        Ok(failure)
     }
 
     pub(super) fn shutdown(&mut self) -> Result<(), Fault> {

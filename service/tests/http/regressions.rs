@@ -35,6 +35,7 @@ pub(super) struct Hooks {
     pub(super) execute: Hook,
     pub(super) release: Hook,
     pub(super) fail_release: Arc<AtomicBool>,
+    pub(super) blocked_plan: Arc<Mutex<Option<PlanId>>>,
     pub(super) saw_cancel: Arc<AtomicBool>,
 }
 
@@ -373,4 +374,119 @@ async fn disconnected_prepared_read_observes_cancellation_before_publishing() {
     assert!(hooks.saw_cancel.load(SeqCst));
     assert_eq!(hooks.release.calls.load(SeqCst), 1);
     assert_eq!(dispatcher.metrics().completed.load(SeqCst), 1);
+}
+#[tokio::test]
+async fn cancellation_during_fill_or_write_admission_leaves_no_slot_or_fence() {
+    for open in [
+        CacheOp::BeginFill(vec![b'k']),
+        CacheOp::BeginWrite(vec![b'k']),
+    ] {
+        let cache = Store::new(8, Arc::default());
+        let limits = cache.hooks.limits.clone();
+        let source = Authority::default();
+        let calls = source.calls.clone();
+        let config = LocalOptions {
+            slots: 1,
+            ..options()
+        };
+        let backend = Local::new(config, Store::new(7, Arc::default()), cache, source).unwrap();
+        assert_eq!(limits.calls.load(SeqCst), 1);
+        let (arrival, resume) = limits.arm();
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let signal = cancelled.clone();
+        let worker = spawn_blocking(move || {
+            let outcome = call(&backend, Operation::Cache(open), &signal);
+            (backend, outcome)
+        });
+        timeout(WAIT, arrival).await.unwrap().unwrap();
+        cancelled.store(true, SeqCst);
+        resume.send(()).unwrap();
+        let (adapter, outcome) = worker.await.unwrap();
+        assert!(matches!(outcome, Err(Fault::Cancelled)));
+        let cache = |op| run(&adapter, Operation::Cache(op));
+        assert!(matches!(
+            cache(CacheOp::Get(vec![b'k'])),
+            Ok(Reply::Lookup(Lookup::Missing))
+        ));
+        assert!(matches!(
+            cache(CacheOp::Recover(vec![b'k'])),
+            Err(Fault::Stale)
+        ));
+        let Reply::Handle(write) = cache(CacheOp::BeginWrite(vec![b'z'])).unwrap() else {
+            panic!()
+        };
+        cache(CacheOp::Reject(vec![b'z'], write)).unwrap();
+        assert_eq!(calls.load(SeqCst), 0);
+    }
+}
+
+async fn standalone_prepare(dispatcher: &Dispatcher) -> Result<Reply, Fault> {
+    let request = protocol::decode(&body(&prepare(), 3000), dispatcher.limits()).unwrap();
+    dispatcher
+        .execute(caller(1, 1), request, Instant::now())
+        .await
+}
+
+#[tokio::test]
+async fn standalone_dispatcher_closes_admission_and_retries_failed_cleanup() {
+    let raw = Store::new(7, Arc::default());
+    let hooks = raw.hooks.clone();
+    let backend = local(raw, Authority::default(), options());
+    let dispatcher = Dispatcher::new(backend, Limits::default()).unwrap();
+    standalone_prepare(&dispatcher).await.unwrap();
+    standalone_prepare(&dispatcher).await.unwrap();
+    let (arrival, resume) = hooks.release.arm();
+    hooks.fail_release.store(true, SeqCst);
+    let copy = dispatcher.clone();
+    let shutdown = tokio::spawn(async move { copy.shutdown().await });
+    timeout(WAIT, arrival).await.unwrap().unwrap();
+    assert!(matches!(
+        standalone_prepare(&dispatcher).await,
+        Err(Fault::Unavailable)
+    ));
+    resume.send(()).unwrap();
+    assert_eq!(shutdown.await.unwrap(), Err(Fault::Unavailable));
+    assert_eq!(hooks.release.calls.load(SeqCst), 2);
+    dispatcher.shutdown().await.unwrap();
+    assert_eq!(hooks.release.calls.load(SeqCst), 3);
+    dispatcher.shutdown().await.unwrap();
+    assert_eq!(hooks.release.calls.load(SeqCst), 3);
+    assert!(matches!(
+        standalone_prepare(&dispatcher).await,
+        Err(Fault::Unavailable)
+    ));
+    assert_eq!(hooks.prepare.calls.load(SeqCst), 2);
+}
+
+#[tokio::test]
+async fn unreleasable_oldest_plan_cannot_starve_other_expired_slots() {
+    let raw = Store::new(7, Arc::default());
+    let hooks = raw.hooks.clone();
+    let config = LocalOptions {
+        slots: 3,
+        lease: Duration::from_millis(200),
+        ..options()
+    };
+    let backend = local(raw, Authority::default(), config);
+    let dispatcher = Dispatcher::new(backend, Limits::default()).unwrap();
+    standalone_prepare(&dispatcher).await.unwrap();
+    standalone_prepare(&dispatcher).await.unwrap();
+    *hooks.blocked_plan.lock().unwrap() = PlanId::new(7, 1);
+    tokio::time::sleep(Duration::from_millis(240)).await;
+    // A fails release. The remaining spare slot still permits C.
+    standalone_prepare(&dispatcher).await.unwrap();
+    assert_eq!(hooks.release.calls.load(SeqCst), 1);
+    // B is next in sequence. Its release permits D without forgetting A.
+    standalone_prepare(&dispatcher).await.unwrap();
+    assert_eq!(hooks.release.calls.load(SeqCst), 2);
+    assert!(matches!(
+        standalone_prepare(&dispatcher).await,
+        Err(Fault::Unavailable)
+    ));
+    assert_eq!(hooks.prepare.calls.load(SeqCst), 4);
+    assert_eq!(dispatcher.shutdown().await, Err(Fault::Unavailable));
+    assert_eq!(hooks.release.calls.load(SeqCst), 6);
+    *hooks.blocked_plan.lock().unwrap() = None;
+    dispatcher.shutdown().await.unwrap();
+    assert_eq!(hooks.release.calls.load(SeqCst), 7);
 }

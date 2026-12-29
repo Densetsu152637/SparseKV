@@ -51,12 +51,14 @@ impl<C: Kv> Cached<C> {
         owner: Owner,
         op: CacheOp,
         issuer: &Issuer,
+        controls: ReadOptions<'_>,
     ) -> Result<Reply, Fault> {
         self.reap();
+        controls.check()?;
         let caller = owner.caller;
         match op {
             CacheOp::Get(key) => Ok(Reply::Lookup(self.cache.get(&key)?)),
-            CacheOp::BeginFill(key) => self.begin_fill(key, issuer.reserve(owner)?),
+            CacheOp::BeginFill(key) => self.begin_fill(key, issuer.reserve(owner)?, controls),
             CacheOp::FinishFill(key, id, bytes, expiry) => self.fill(
                 caller,
                 &key,
@@ -64,7 +66,7 @@ impl<C: Kv> Cached<C> {
                 Some(Canonical::new(bytes).with_expiry(expiry)),
             ),
             CacheOp::CancelFill(key, id) => self.fill(caller, &key, id, None),
-            CacheOp::BeginWrite(key) => self.begin_write(key, issuer.reserve(owner)?),
+            CacheOp::BeginWrite(key) => self.begin_write(key, issuer.reserve(owner)?, controls),
             CacheOp::Reject(key, id) => self.reject(caller, &key, id),
             CacheOp::Confirm(key, id, value) => self.confirm(caller, &key, id, value),
             CacheOp::Abandon(key, id) => self.abandon(caller, key, id),
@@ -75,8 +77,18 @@ impl<C: Kv> Cached<C> {
         }
     }
 
-    fn begin_fill(&mut self, key: Vec<u8>, reservation: Reservation) -> Result<Reply, Fault> {
+    fn begin_fill(
+        &mut self,
+        key: Vec<u8>,
+        reservation: Reservation,
+        controls: ReadOptions<'_>,
+    ) -> Result<Reply, Fault> {
         let (snapshot, fill) = self.cache.begin_fill(&key)?;
+        if let Err(error) = controls.check() {
+            self.cache.cancel_fill(&key, &fill)?;
+            self.tickets.remove(&key);
+            return Err(error.into());
+        }
         let lease = reservation.install();
         let handle = lease.handle;
         self.tickets.insert(key, Ticket::Fill(lease, fill));
@@ -103,8 +115,20 @@ impl<C: Kv> Cached<C> {
         Ok(Reply::Done)
     }
 
-    fn begin_write(&mut self, key: Vec<u8>, reservation: Reservation) -> Result<Reply, Fault> {
+    fn begin_write(
+        &mut self,
+        key: Vec<u8>,
+        reservation: Reservation,
+        controls: ReadOptions<'_>,
+    ) -> Result<Reply, Fault> {
         let intent = self.cache.begin_write(&key)?;
+        if let Err(error) = controls.check() {
+            // The caller never received this generation and cannot have
+            // dispatched its external write. Clear only this unused fence.
+            self.cache.reject(&key, &intent)?;
+            self.tickets.remove(&key);
+            return Err(error.into());
+        }
         let lease = reservation.install();
         let handle = lease.handle;
         self.tickets.insert(key, Ticket::Write(lease, intent));
