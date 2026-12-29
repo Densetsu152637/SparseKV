@@ -2,7 +2,8 @@
 //! Only the two exact scripts below are recognized by this fixture.
 
 use std::mem::size_of;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use sparsekv::catalog::{Catalog, CatalogError, ComponentId, LogicalType, Projection, Value};
@@ -132,10 +133,13 @@ struct Consumer {
 impl Consumer {
     fn new() -> Self {
         // Every fixture lifetime gets its own namespace, even after drop.
-        static NEXT: AtomicU64 = AtomicU64::new(1);
-        let instance = NEXT
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
-            .expect("fixture instance space exhausted");
+        static NEXT: Mutex<u64> = Mutex::new(1);
+        let instance = {
+            let mut next = NEXT.lock().expect("fixture instance lock poisoned");
+            let id = *next;
+            *next = id.checked_add(1).expect("fixture instance space exhausted");
+            id
+        };
         Self {
             instance,
             sequence: 0,
