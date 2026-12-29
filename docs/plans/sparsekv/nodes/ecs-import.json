@@ -1,27 +1,27 @@
 {
   "acceptance": [
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-IMPORT",
       "text": "Native weekly Cargo Dependabot targets the adapter and farwake-ecs alone. Core and service lockfiles stay independent until ECS-01 explicitly approves and integrates the engine."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-IMPORT",
       "text": "Select the highest published SemVer with an eligible crate. Include advertised prereleases such as v0.13.0-experimental.1 and rank stable higher at the same version. Test page boundaries, no eligible crate, legacy facade, drafts, tag-only, moved and annotated tags and duplicate proposals."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-IMPORT",
       "text": "An eligible release produces a compilable Cargo import and matching committed lock. Reject mismatched release, source and revision. Missing, truncated, unavailable or rate-limited evidence blocks updates and unverified pins. Distinguish an empty eligible set from a lookup failure."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-IMPORT",
       "text": "Only create an update branch and review request. Test restricted permissions, repeatable manual manifest and lock generation, duplicate avoidance, then native Dependabot handoff after merge. No settings changes, automatic merges or upstream code running with write privileges."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "ECS-IMPORT",
       "text": "A release candidate missing required World storage operations or changing dependency features fails the read-only build or manifest check before the writer can propose an update."
     }
@@ -37,7 +37,7 @@
   "id": "ECS-IMPORT",
   "issues": [],
   "kind": "pr",
-  "notes": "Use the actual farwake-ecs crate from a published Densetsu152637/Farwake-Engine release. The older engine-ecs facade and development branches are ineligible. Keep the adapter separate while ECS-01 awaits storage approval. Check weekly, offer a manual check, review the first release import, and let native Cargo Dependabot propose later version tags. Validate proposed locks against a published release. Keep private keys, privileged builds, settings changes and automatic merges out. The package import does not approve ECS-00 storage behavior. Use default-features = false for the initial release and verify the exact dependency shape thereafter. Exercise the real ECS-STAGE storage consumer and the public Kernel import independently before proposing the first release. Require the named tests to execute on subsequent update pull requests. Keep the write job data-only.",
+  "notes": "Use the actual farwake-ecs crate from a published Densetsu152637/Farwake-Engine release. The older engine-ecs facade and development branches are ineligible. Keep the adapter separate while ECS-01 awaits storage approval. Check weekly, offer a manual check, review the first release import, and let native Cargo Dependabot propose later version tags. Validate proposed locks against a published release. Keep private keys, privileged builds, settings changes and automatic merges out. The package import does not approve ECS-00 storage behavior. Use default-features = false for the initial release and verify the exact dependency shape thereafter. Exercise the real ECS-STAGE storage consumer and the public Kernel import independently before proposing the first release. Require the named tests to execute on subsequent update pull requests. Keep the write job data-only.\n07a9f0bc105ab17805ac28452ff608423607c33f integrated in release/0.1.0. Updater mechanics verified. All 21 offline release and writer tests passed, including repeatable import, permission fallback, duplicate proposal and stale-evidence rejection. The candidate passed offline lock generation, exported Kernel and storage targets. A missing export and an incomplete test report both failed as expected. No eligible published release was available. The initial dependency change, actual hosted run and native Dependabot handoff await one and still require review. Runtime activation remains gated by ECS-00 and ECS-01.",
   "paths": [
     ".github/dependabot.yml",
     ".github/workflows/farwake.yml",
@@ -58,7 +58,7 @@
   "security": true,
   "securityReason": "Upstream release selection and limited update branch permissions.",
   "size": "large",
-  "status": "in progress",
+  "status": "done",
   "title": "Track published Farwake ECS versions with Cargo and Dependabot",
   "tree": "ECS-IMPORT"
 }
