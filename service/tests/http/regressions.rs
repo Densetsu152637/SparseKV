@@ -1,43 +1,8 @@
 //! Gate backend steps independently of the HTTP transport and Tokio timers.
 use super::*;
 use protocol::CacheOp;
-use std::{
-    sync::Mutex,
-    task::{Context, Wake, Waker},
-};
 
-#[derive(Clone, Default)]
-pub(super) struct Hook {
-    pause: Arc<Mutex<Option<Gate>>>,
-    calls: Arc<AtomicUsize>,
-}
-
-impl Hook {
-    fn arm(&self) -> (oneshot::Receiver<()>, mpsc::Sender<()>) {
-        let (pause, arrival, resume) = gate();
-        *self.pause.lock().unwrap() = Some(pause);
-        (arrival, resume)
-    }
-
-    pub(super) fn wait(&self) {
-        self.calls.fetch_add(1, SeqCst);
-        let gate = self.pause.lock().unwrap().take();
-        if let Some(gate) = gate {
-            gate.wait();
-        }
-    }
-}
-
-#[derive(Clone, Default)]
-pub(super) struct Hooks {
-    pub(super) limits: Hook,
-    pub(super) prepare: Hook,
-    pub(super) execute: Hook,
-    pub(super) release: Hook,
-    pub(super) fail_release: Arc<AtomicBool>,
-    pub(super) blocked_plan: Arc<Mutex<Option<PlanId>>>,
-    pub(super) saw_cancel: Arc<AtomicBool>,
-}
+use std::task::{Context, Wake, Waker};
 
 fn call(backend: &impl Backend, op: Operation, cancelled: &AtomicBool) -> Result<Reply, Fault> {
     backend.execute(Call {
