@@ -7,7 +7,8 @@ use std::{
 };
 
 pub(super) struct Issuer {
-    options: LocalOptions,
+    instance: std::num::NonZeroU64,
+    duration: Duration,
     sequence: AtomicU64,
 }
 
@@ -19,8 +20,13 @@ pub(super) struct Owner {
 
 impl Issuer {
     pub(super) fn new(options: LocalOptions) -> Self {
+        Self::scoped(options.instance, options.lease)
+    }
+
+    pub(super) fn scoped(instance: std::num::NonZeroU64, duration: Duration) -> Self {
         Self {
-            options,
+            instance,
+            duration,
             sequence: AtomicU64::new(0),
         }
     }
@@ -31,12 +37,12 @@ impl Issuer {
             .sequence
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| Fault::Busy)?;
-        let instance = u128::from(self.options.instance.get()) << 64;
+        let instance = u128::from(self.instance.get()) << 64;
         let handle = Handle::new(instance | u128::from(previous + 1)).ok_or(Fault::Busy)?;
         Ok(Reservation {
             owner,
             handle,
-            duration: self.options.lease,
+            duration: self.duration,
         })
     }
 }

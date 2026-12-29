@@ -2,6 +2,8 @@
 mod cache;
 mod leases;
 mod local;
+mod scripts;
+pub(crate) use scripts::Scripts;
 mod reads;
 
 use crate::{
@@ -48,6 +50,17 @@ pub struct Call<'a> {
 /// Calls run on bounded blocking workers. Implementations must bound their own
 /// I/O and return after cancellation or settlement. Never retry a mutation here.
 pub trait Backend: Send + Sync + 'static {
+    /// Reserve cluster capacity before entering the shared queue. This runs on
+    /// the reactor and must never access storage or perform I/O. A refusal
+    /// consumes no worker. Local backends need only the dispatcher limits.
+    fn admit(
+        &self,
+        _caller: Caller,
+        _operation: &Operation,
+    ) -> Result<Option<sparsekv::cluster::Permit<'static>>, Fault> {
+        Ok(None)
+    }
+
     /// Apply one operation or return a redacted reason. Use [`Fault::Unknown`]
     /// whenever an effect is possible but its result cannot be established.
     fn execute(&self, call: Call<'_>) -> Result<Reply, Fault>;
@@ -154,6 +167,7 @@ impl Dispatcher {
         if deadline <= Instant::now() {
             return Err(Fault::Expired);
         }
+        let admission = self.0.backend.admit(caller, &request.operation)?;
         let slot = self.0.slots.clone().try_acquire_owned().map_err(|_| {
             if self.0.slots.is_closed() {
                 Fault::Unavailable
@@ -175,7 +189,7 @@ impl Dispatcher {
         // Move permits into the worker so disconnects cannot create an unbounded
         // backlog of detached calls. Only the winner of this gate may execute.
         let task = tokio::task::spawn_blocking(move || {
-            let _permits = (slot, worker);
+            let _permits = (slot, worker, admission);
             signal.start(deadline)?;
             inner.metrics.dispatched.fetch_add(1, Ordering::Relaxed);
             let controls = ReadOptions {

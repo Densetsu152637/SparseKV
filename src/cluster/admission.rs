@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use super::{Fault, Router, Tenant};
 
@@ -55,28 +55,63 @@ impl Admission {
     /// Acquire before queuing or dispatch. Use the trusted tenant and rederived
     /// shard. A full budget rejects without queuing or retaining a tenant slot.
     pub fn acquire(&self, tenant: Tenant, shard: u16) -> Result<Permit<'_>, Fault> {
-        let shard = self
-            .shards
-            .get(usize::from(shard))
-            .ok_or(Fault::Placement)?;
+        self.reserve_slot(tenant, Some(shard))?;
+        Ok(Permit {
+            gate: Gate::Borrowed(self),
+            tenant,
+            shard: Some(shard),
+        })
+    }
+
+    /// Admit before queuing on a detached worker. The returned permit keeps
+    /// this gate alive and occupies exactly the same counters as [Self::acquire].
+    /// Invalid shards and exhausted quotas fail without retaining a slot.
+    pub fn acquire_owned(
+        self: Arc<Self>,
+        tenant: Tenant,
+        shard: u16,
+    ) -> Result<Permit<'static>, Fault> {
+        self.reserve_slot(tenant, Some(shard))?;
+        Ok(Permit {
+            gate: Gate::Shared(self),
+            tenant,
+            shard: Some(shard),
+        })
+    }
+
+    /// Charge only total and tenant budgets for metadata work with no data
+    /// access, such as leasing a script before its key is known. Returns
+    /// Capacity on saturation. A later keyed read needs its own shard permit.
+    pub fn acquire_metadata(self: Arc<Self>, tenant: Tenant) -> Result<Permit<'static>, Fault> {
+        self.reserve_slot(tenant, None)?;
+        Ok(Permit {
+            gate: Gate::Shared(self),
+            tenant,
+            shard: None,
+        })
+    }
+
+    fn reserve_slot(&self, tenant: Tenant, shard: Option<u16>) -> Result<(), Fault> {
+        let shard = shard
+            .map(|index| self.shards.get(usize::from(index)).ok_or(Fault::Placement))
+            .transpose()?;
         let stripe = &self.tenants[self.hash.hash_one(tenant) as usize % STRIPES];
         let mut tenants = stripe.lock().map_err(|_| Fault::Unavailable)?;
         let count = tenants.get(&tenant).copied().unwrap_or(0);
         if count >= self.limits.per_tenant {
             return Err(Fault::Capacity);
         }
-        reserve(shard, self.limits.per_shard)?;
+        if let Some(counter) = shard {
+            reserve(counter, self.limits.per_shard)?;
+        }
         if let Err(error) = reserve(&self.total, self.limits.total) {
-            shard.fetch_sub(1, Ordering::Relaxed);
+            if let Some(counter) = shard {
+                counter.fetch_sub(1, Ordering::Relaxed);
+            }
             return Err(error);
         }
         tenants.insert(tenant, count + 1);
-        Ok(Permit {
-            tenant,
-            stripe,
-            shard,
-            total: &self.total,
-        })
+        Ok(())
     }
 
     /// Number of outstanding work slots, including work being admitted.
@@ -93,29 +128,37 @@ impl Admission {
     }
 }
 
-/// Dropping a permit after completion or cancellation returns all three slots.
+/// Dropping a permit after completion or cancellation returns every charged slot.
 /// A transport disconnect must leave it with work that is still executing.
 #[must_use]
 pub struct Permit<'a> {
+    gate: Gate<'a>,
     tenant: Tenant,
-    stripe: &'a Mutex<HashMap<Tenant, usize>>,
-    shard: &'a AtomicUsize,
-    total: &'a AtomicUsize,
+    shard: Option<u16>,
+}
+
+enum Gate<'a> {
+    Borrowed(&'a Admission),
+    Shared(Arc<Admission>),
 }
 
 impl Drop for Permit<'_> {
     fn drop(&mut self) {
-        let mut tenants = self
-            .stripe
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let gate = match &self.gate {
+            Gate::Borrowed(gate) => *gate,
+            Gate::Shared(gate) => gate.as_ref(),
+        };
+        let stripe = &gate.tenants[gate.hash.hash_one(self.tenant) as usize % STRIPES];
+        let mut tenants = stripe.lock().unwrap_or_else(|error| error.into_inner());
         if let Some(count) = tenants.get_mut(&self.tenant) {
             *count -= 1;
             if *count == 0 {
                 tenants.remove(&self.tenant);
             }
         }
-        self.shard.fetch_sub(1, Ordering::Relaxed);
-        self.total.fetch_sub(1, Ordering::Relaxed);
+        if let Some(index) = self.shard {
+            gate.shards[usize::from(index)].fetch_sub(1, Ordering::Relaxed);
+        }
+        gate.total.fetch_sub(1, Ordering::Relaxed);
     }
 }

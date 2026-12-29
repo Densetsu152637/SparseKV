@@ -11,6 +11,7 @@
 //! ```
 #![warn(missing_docs)]
 
+pub mod cluster;
 pub mod dispatch;
 pub mod http;
 mod limits;
