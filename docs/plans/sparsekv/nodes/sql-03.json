@@ -24,11 +24,22 @@
       "done": false,
       "origin": "SQL-03",
       "text": "Telemetry fixtures expose operation counts and duration without raw keys, values or script text."
+    },
+    {
+      "done": false,
+      "origin": "SQL-03",
+      "text": "An external Rust consumer uses the embedded database API to prepare, reuse and aggregate without test-only access."
+    },
+    {
+      "done": false,
+      "origin": "SQL-03",
+      "text": "Public per-operation measurements match the fixture row visits and peak owned bytes for fresh preparation, prepared reuse and an aggregate scan."
     }
   ],
   "aliases": [],
   "blockedReason": "",
   "depends": [
+    "RUST-01",
     "SQL-02"
   ],
   "forest": "F-SQL-03",
@@ -36,9 +47,10 @@
   "id": "SQL-03",
   "issues": [],
   "kind": "pr",
-  "notes": "Extend the prepared read subset with allow-listed aggregates and explicit null semantics. Test skew, high cardinality and concurrent expiry using the same snapshot and budget accounting as key reads. Separate queryable application metrics from operational counters.",
+  "notes": "Expose prepared reads and aggregates on the embedded API using the RUST-01 measurement conventions. Include snapshot, temporary and retained plan costs with a documented attribution rule. Compare the public counters with a deterministic allocation and visit trace. Use allow-listed aggregates and explicit null semantics. Exercise skew, high cardinality and concurrent expiry under the same snapshot and budget accounting as key reads. Keep query results separate from operational counters.",
   "paths": [
     "docs/sql.md",
+    "src/database.rs",
     "src/sql/aggregate.rs",
     "src/sql/execute.rs",
     "src/sql/mod.rs",

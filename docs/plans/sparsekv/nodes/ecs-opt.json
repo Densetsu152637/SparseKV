@@ -8,17 +8,29 @@
     {
       "done": false,
       "origin": "ECS-OPT",
-      "text": "Upstream examples or tests demonstrate deterministic stage boundaries, opt-in group indexing and storage regrouping on that revision."
+      "text": "Upstream examples or tests demonstrate deterministic stages in every world, indexed group access and automatic storage regrouping on that revision."
+    },
+    {
+      "done": false,
+      "origin": "ECS-OPT",
+      "text": "The upstream matrix, ECS-00 evidence and active ECS-01 dependency resolve to the same approved revision and effective feature set."
+    },
+    {
+      "done": false,
+      "origin": "ECS-OPT",
+      "text": "Upstream evidence demonstrates per-component opt-in stable addressing alongside movable components in the same world."
     }
   ],
   "aliases": [],
   "blockedReason": "",
-  "depends": [],
+  "depends": [
+    "ECS-01"
+  ],
   "group": "Storage",
   "id": "ECS-OPT",
   "issues": [],
   "kind": "input",
-  "notes": "Record evidence supplied by the ECS team. Leave this input open until the optional capabilities can be exercised together. Only the optimization and runtime parity work needs them.",
+  "notes": "Compare the matrix with the locked dependency and its resolved features. A different revision or feature set leaves this input pending and holds only ECS-02. A dependency change needs a separately authorized update to ECS-00 and ECS-01 with baseline replay before reassessment. The ECS team supplies the capabilities. SparseKV chooses which group lookups to index.",
   "paths": [
     "docs/ecs-runtime-matrix.md"
   ],

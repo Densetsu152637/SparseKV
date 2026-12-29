@@ -19,6 +19,16 @@
       "done": false,
       "origin": "ECS-01",
       "text": "A failed insertion preserves the pre-write entity count and key index."
+    },
+    {
+      "done": false,
+      "origin": "ECS-01",
+      "text": "The resolved ECS revision and effective feature set match the ECS-00 record exactly."
+    },
+    {
+      "done": false,
+      "origin": "ECS-01",
+      "text": "Two fresh worlds replay the same baseline trace with identical stage order, commit points and visible results."
     }
   ],
   "aliases": [],

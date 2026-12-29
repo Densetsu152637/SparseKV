@@ -14,6 +14,11 @@
       "done": false,
       "origin": "ECS-00",
       "text": "The dependency inspection finds no SQL requirement in ECS."
+    },
+    {
+      "done": false,
+      "origin": "ECS-00",
+      "text": "Upstream evidence guarantees deterministic stage ordering and commit boundaries in every world, including the baseline execution mode."
     }
   ],
   "aliases": [],
@@ -23,7 +28,7 @@
   "id": "ECS-00",
   "issues": [],
   "kind": "input",
-  "notes": "The upstream ECS team supplies this input. The SparseKV implementer records evidence from the actual public interface before taking the storage dependency. Keep this open while the interface is unavailable. Optional group indexing and regrouping can arrive separately. KV-01, KV-02 and SQL preparation can proceed independently.",
+  "notes": "Record the actual upstream interface, approved revision, effective feature set and stage guarantees before integration. Keep this input pending while the evidence is unavailable. Additional runtimes, component address stability, indexed groups and automatic regrouping can be verified later. KV-01, KV-02 and SQL preparation can proceed independently.",
   "paths": [
     "docs/ecs-compatibility.md"
   ],

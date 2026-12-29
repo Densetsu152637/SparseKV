@@ -138,6 +138,38 @@
       "note": "replaced SVC-02 check 5",
       "op": "replace-check",
       "rev": 4
+    },
+    {
+      "check": 2,
+      "date": "2026-12-29",
+      "node": "ECS-OPT",
+      "note": "replaced ECS-OPT check 2",
+      "op": "replace-check",
+      "rev": 5
+    },
+    {
+      "check": 3,
+      "date": "2026-12-29",
+      "node": "SVC-03",
+      "note": "replaced SVC-03 check 3",
+      "op": "replace-check",
+      "rev": 6
+    },
+    {
+      "check": 9,
+      "date": "2026-12-29",
+      "node": "SQL-01",
+      "note": "replaced SQL-01 check 9",
+      "op": "replace-check",
+      "rev": 7
+    },
+    {
+      "check": 8,
+      "date": "2026-12-29",
+      "node": "SVC-03",
+      "note": "replaced SVC-03 check 8",
+      "op": "replace-check",
+      "rev": 8
     }
   ],
   "schema": 3,

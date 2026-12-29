@@ -19,6 +19,31 @@
       "done": false,
       "origin": "ECS-02",
       "text": "The group experiment records added memory and update work relative to the baseline."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "The parity run uses exactly the revision and features approved by ECS-00 and ECS-OPT and resolved by ECS-01."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "Under each selected runtime, the default regrouping policy demonstrably moves a movable component without an explicit regroup command."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "A component opted into stable addressing retains its address for its declared lifetime while the paired movable component relocates."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "The SparseKV experiment proves that its enabled case uses the ECS group index and its baseline case bypasses it."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "Indexed and unindexed runs produce identical key results and snapshots after automatic regrouping in every selected runtime."
     }
   ],
   "aliases": [],
@@ -32,7 +57,7 @@
   "id": "ECS-02",
   "issues": [],
   "kind": "pr",
-  "notes": "Take this work only when upstream exposes runtime selection, opt-in stable groups and regrouping. Record the actual revision and available mechanisms first. Exercise deterministic stages with insertion, expiry and deletion while rows move. Keep the basic path available and leave the optimization disabled unless the target query benefits.",
+  "notes": "Replay insertion, expiry and deletion in fresh worlds under each supported runtime. Capture stage order, logical state and relocation evidence using supported upstream diagnostics. Check stable addresses across row moves and automatic regrouping while the component remains live. Start the SparseKV experiment with indexing disabled and explicitly select an indexed group for the comparison. Measure overhead and query benefit before changing SparseKV defaults.",
   "paths": [
     "docs/ecs-compatibility.md",
     "src/store/ecs.rs",

@@ -21,4 +21,6 @@ The next implementer should verify the current branch, pending changes, crate in
 
 After KV-01, build the [typed catalog](docs/plans/sparsekv/nodes/kv-02.json). The [script preparation tests](docs/plans/sparsekv/nodes/sql-01.json) can use catalog fixtures while the ECS team works.
 
-Before integrating storage, obtain the [minimum ECS evidence](docs/plans/sparsekv/nodes/ecs-00.json) from the upstream team. Record the supported revision and verify its actual public interface. If that evidence is missing, leave the adapter pending. Once it exists, replay the shared trace against real archetype storage. The [optional runtime matrix](docs/plans/sparsekv/nodes/ecs-opt.json) only gates the later indexing and regrouping work.
+Before integrating storage, obtain the [minimum ECS evidence](docs/plans/sparsekv/nodes/ecs-00.json) from the upstream team. Verify the public interface and deterministic stage guarantees for every world. Record the approved revision and effective crate features. Leave the adapter pending until that evidence exists, then confirm the resolved dependency matches it and replay the baseline trace in two fresh worlds.
+
+Match the later [runtime matrix](docs/plans/sparsekv/nodes/ecs-opt.json) against that same approved and resolved dependency. If the revision or features differ, keep the matrix pending. The baseline can continue. A separately authorized dependency change requires refreshed upstream evidence and a successful baseline replay before the [runtime and storage checks](ROADMAP.md#runtime-and-storage-checks) can proceed.

@@ -19,11 +19,17 @@
       "done": false,
       "origin": "PERF-01",
       "text": "The overload run records budget rejections and verifies that a later in-budget read succeeds."
+    },
+    {
+      "done": false,
+      "origin": "PERF-01",
+      "text": "The workload example opens a database and measures all four workloads using only public Rust APIs from RUST-01 and SQL-03."
     }
   ],
   "aliases": [],
   "blockedReason": "",
   "depends": [
+    "RUST-01",
     "SQL-03"
   ],
   "forest": "F-PERF-01",
@@ -31,7 +37,7 @@
   "id": "PERF-01",
   "issues": [],
   "kind": "pr",
-  "notes": "Run identical warm and cold traces at two data sizes under fixed resource limits. Capture median and tail latency, throughput and memory cost with the same sample window. Keep any performance target provisional until measured. Include optional group paths only when available.",
+  "notes": "Use the embedded consumer API for direct operations and SQL. Read per-operation counters without private instrumentation or a service. Run identical warm and cold traces at two data sizes under fixed resource limits. Capture median and tail latency, throughput and memory cost in the same sample window. Keep targets provisional until measured. Include optional group paths only when available.",
   "paths": [
     "docs/performance.md",
     "examples/workloads.rs"

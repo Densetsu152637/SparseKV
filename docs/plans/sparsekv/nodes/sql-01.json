@@ -24,6 +24,31 @@
       "done": false,
       "origin": "SQL-01",
       "text": "A catalog version change prevents reuse of a stale prepared plan."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "The cache accepts exactly its configured plan count and evicts before admitting the next distinct plan without exceeding that count."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "With count capacity to spare, the cache accepts exactly its byte budget and rejects a single plan one byte larger than that budget."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "Repeated small prepares whose combined size crosses the byte limit by one evict sufficient entries before admission."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "Binding an evicted handle after its slot is reused returns a stale-handle error."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "Releasing the final retained plan returns count and byte accounting to zero and a new in-budget prepare succeeds."
     }
   ],
   "aliases": [],
@@ -36,7 +61,7 @@
   "id": "SQL-01",
   "issues": [],
   "kind": "pr",
-  "notes": "Define a small read-only SQL grammar inside SparseKV with typed placeholders. Reject unapproved functions and side effects. Use the in-memory catalog fixture for parse and bind tests. Bind values separately from the script source. Bound cache entries and bytes and test eviction. No SQL modules or parser dependencies belong in ECS.",
+  "notes": "Use a small read-only SQL grammar in SparseKV with typed placeholders. Reject unapproved functions and side effects. Test binding with a catalog fixture and supply values separately from script text. Measure retained plans including metadata and bindings against independent count and byte limits. Use distinct valid scripts and observe high-water marks across eviction, rejection and release. Keep SQL modules and parser dependencies out of ECS.",
   "paths": [
     "docs/sql.md",
     "src/sql/mod.rs",

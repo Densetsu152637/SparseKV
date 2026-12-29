@@ -19,6 +19,16 @@
       "done": false,
       "origin": "RUST-01",
       "text": "Reopening the volatile profile after forced process exit yields an empty database."
+    },
+    {
+      "done": false,
+      "origin": "RUST-01",
+      "text": "An external Rust consumer opens the database and reads visited rows and peak owned bytes for a direct lookup through the public API."
+    },
+    {
+      "done": false,
+      "origin": "RUST-01",
+      "text": "The direct lookup fixture reports the expected counters for a known input without carrying measurements across operations."
     }
   ],
   "aliases": [],
@@ -31,7 +41,7 @@
   "id": "RUST-01",
   "issues": [],
   "kind": "pr",
-  "notes": "Expose instance configuration, resource bounds, errors and lifecycle through the public Rust API. Run the example as a process with network disabled. Kill only the test child and verify the documented loss boundary on restart. Keep file recovery and any durable default subject to an owner decision.",
+  "notes": "Expose instance configuration, bounds, errors and lifecycle through the public Rust API. Define per-operation accounting for visited rows and peak bytes owned during the operation. Validate with a known allocation trace. Run the example with networking disabled. Kill only the test child to verify the volatile loss boundary. Leave file recovery and any durable default to the owner.",
   "paths": [
     "README.md",
     "docs/embedding.md",
