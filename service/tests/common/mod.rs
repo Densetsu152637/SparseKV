@@ -62,6 +62,7 @@ pub(crate) struct Hooks {
 }
 
 pub(crate) struct Store {
+    pub(crate) bounds: sparsekv::Limits,
     clock: Arc<AtomicU64>,
     records: HashMap<Vec<u8>, Record>,
     instance: u64,
@@ -74,6 +75,7 @@ pub(crate) struct Store {
 impl Store {
     pub(crate) fn new(instance: u64, clock: Arc<AtomicU64>) -> Self {
         Self {
+            bounds: trace::LIMITS,
             clock,
             records: HashMap::new(),
             instance,
@@ -94,7 +96,7 @@ impl Store {
 impl Kv for Store {
     fn limits(&self) -> sparsekv::Limits {
         self.hooks.limits.wait();
-        trace::LIMITS
+        self.bounds
     }
 
     fn get(&mut self, query: Get<'_>) -> Result<Lookup, Error> {

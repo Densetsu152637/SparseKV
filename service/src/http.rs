@@ -8,7 +8,8 @@ use crate::{
     Caller, Dispatcher,
     protocol::{self, Failure, Fault, Reply},
 };
-use access::{Policy, single};
+use access::Policy;
+pub(crate) use access::single;
 use axum::{
     Extension, Router,
     body::to_bytes,
@@ -109,7 +110,7 @@ async fn execute(
     respond(&dispatcher, id, result)
 }
 
-fn refused(dispatcher: &Dispatcher, failure: Failure) -> Response {
+pub(crate) fn refused(dispatcher: &Dispatcher, failure: Failure) -> Response {
     dispatcher.metrics().refused.fetch_add(1, Ordering::Relaxed);
     respond(dispatcher, failure.id, Err(failure.fault))
 }

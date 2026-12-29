@@ -15,13 +15,14 @@ pub mod dispatch;
 pub mod http;
 mod limits;
 pub mod protocol;
+mod stream;
+mod ws;
 
 pub use dispatch::{Backend, Call, Caller, Dispatcher, Local, LocalOptions, Metrics};
 pub use http::{Credential, Server};
 pub use limits::Limits;
 
-// A stream adapter can add GET /v1/stream here. The common layer authenticates
-// it before upgrade and supplies the same Dispatcher state and Caller extension.
+// The outer HTTP middleware authenticates both entry points before extraction.
 fn stream_routes() -> axum::Router<Dispatcher> {
-    axum::Router::new()
+    axum::Router::new().route("/v1/stream", axum::routing::get(ws::upgrade))
 }
