@@ -1,6 +1,6 @@
 use super::{Credential, Policy, routes};
-use crate::{Dispatcher, Limits};
-use axum::Router;
+use crate::{Dispatcher, Limits, ws};
+use axum::{Extension, Router};
 use hyper::server::conn::http1;
 use hyper_util::{
     rt::{TokioIo, TokioTimer},
@@ -9,7 +9,7 @@ use hyper_util::{
 use std::{io, net::SocketAddr, sync::atomic::Ordering};
 use tokio::{
     net::{TcpListener, TcpStream},
-    sync::oneshot,
+    sync::{mpsc, oneshot},
     task::{JoinHandle, JoinSet},
     time::timeout,
 };
@@ -109,7 +109,10 @@ async fn serve(
 }
 
 async fn connection(stream: TcpStream, router: Router, limits: Limits) {
-    let service = TowerToHyperService::new(router);
+    // Hand back at most one upgrade to this very task. Its JoinSet entry
+    // remains the connection permit and shutdown cancels the whole session.
+    let (handoff, mut upgrade) = mpsc::channel::<ws::Upgrade>(1);
+    let service = TowerToHyperService::new(router.layer(Extension(handoff)));
     let mut builder = http1::Builder::new();
     builder
         .timer(TokioTimer::new())
@@ -122,5 +125,10 @@ async fn connection(stream: TcpStream, router: Router, limits: Limits) {
         .with_upgrades();
     // Cap sockets even when a client stops reading after submitting a request.
     // Parser errors and disconnects must not escape into logs or error bodies.
-    let _ = timeout(limits.io_timeout * 2 + limits.timeout, connection).await;
+    let result = timeout(limits.io_timeout * 2 + limits.timeout, connection).await;
+    if let Ok(Ok(())) = result
+        && let Ok(session) = upgrade.try_recv()
+    {
+        session.serve().await;
+    }
 }

@@ -65,7 +65,7 @@ impl Policy {
     }
 }
 
-pub(super) fn single(headers: &HeaderMap, name: HeaderName) -> Option<&[u8]> {
+pub(crate) fn single(headers: &HeaderMap, name: HeaderName) -> Option<&[u8]> {
     let mut values = headers.get_all(name).iter();
     let value = values.next()?;
     values.next().is_none().then_some(value.as_bytes())

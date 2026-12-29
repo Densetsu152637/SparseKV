@@ -1,22 +1,20 @@
 # SparseKV
 
-SparseKV defines a synchronous Rust interface for reading, replacing and deleting binary values by key. Callers can make a write conditional on the current revision and set a time to live for each value.
+Use SparseKV to read, replace and delete binary values by key. Writes can require a matching revision and set an expiry. The [Rust crate](Cargo.toml) has no third-party dependencies. Supply a store that implements [`Kv`](src/lib.rs). The repository includes test stores and coordination logic. The released ECS storage engine is still pending.
 
-The [crate](Cargo.toml) provides the public `Kv` trait, request and reply types, and validation helpers. It has no dependencies. The only map implementation lives in the [contract tests](tests/contract.rs). The storage engine, query layer and private service are planned.
+## Choose an integration
 
-## Use the contract
-
-- Read the [conditional update example](src/lib.rs) to see how a caller handles a concurrent change.
-- Check the [key semantics](docs/semantics.md) for expiry, capacity limits and the difference between a conflict and a failed request.
-- Implement `Kv` for an adapter and replay the [shared trace](tests/common/trace.rs) with a controlled clock. The interface requires no network, container or async runtime.
+- **Embed the crate.** Start with the [conditional update example](src/lib.rs) and [key semantics](docs/semantics.md). Use the [typed catalog](docs/catalog.md) with [prepared reads](docs/read-api.md) and [keyed SQL](docs/sql.md) over your own source.
+- **Coordinate a cache.** Use [write-aside](docs/cache.md) when your application owns the authoritative write, or write-through when SparseKV calls an injected source. Keep raw and cache stores separate. The [routing contract](docs/clustering.md) describes the ownership guarantees a distributed adapter must supply.
+- **Serve trusted local clients.** The optional [service crate](service/Cargo.toml) exposes [HTTP requests](docs/http.md) and [WebSocket transfers](docs/websocket.md) on one authenticated loopback listener. Only an explicit `Server::bind` starts it. Both interfaces use the same dispatcher, binary operations and error codes.
 
 ## Verify an adapter
 
-Run the following checks from the crate root. The first exercises the reference adapter and the second checks the Rust documentation examples. An engine needs its own replay of the trace.
+Replay the [shared key trace](tests/common/trace.rs) with a controlled clock. The [HTTP client](service/tests/http.rs) and [WebSocket client](service/tests/websocket/client.rs) exercise the same store fixtures. Run the following commands from the repository root with the locked packages cached. Runtime results for this revision remain unverified.
 
 ```sh
-cargo test --locked --offline --test contract
-cargo test --locked --offline --doc
+cargo test --locked --offline
+cargo test --manifest-path service/Cargo.toml --locked --offline --test http --test websocket
 ```
 
-See the [roadmap](ROADMAP.md) for storage and query milestones, the [initial handoff](HANDOFF.md) for the starting assumptions and the [feature plan](docs/plans/sparsekv/plan.json) for progress.
+For engine integration and the remaining deployment decisions, see the [handoff](HANDOFF.md), [roadmap](ROADMAP.md) and [feature plan](docs/plans/sparsekv/plan.json).

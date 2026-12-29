@@ -1,26 +1,29 @@
-# Starting SparseKV implementation
+# SparseKV implementation handoff
 
-[Overview](README.md) · [Roadmap](ROADMAP.md) · [First feature](docs/plans/sparsekv/nodes/kv-01.json)
+[Overview](README.md) · [Roadmap](ROADMAP.md) · [Feature plan](docs/plans/sparsekv/plan.json)
 
-Start implementation when the owner requests it. The first assignment is **KV-01**, the Rust key/value contract and a deterministic test trace. It needs no Farwake release. The [owner decisions](ROADMAP.md#decisions-reserved-for-the-owner) can remain open for this work.
+## What a consumer can use
 
-## Check the starting point
+The [standalone Rust crate](Cargo.toml) exposes the synchronous [key contract](src/lib.rs), typed reads, [SQL preparation](docs/sql.md), [cache coordination](docs/cache.md) and [routing rules](docs/clustering.md). Applications supply storage, the authoritative source and any durable ownership protocol. The reference stores are test fixtures.
 
-On 2026-12-29, commit `495315cc3c169f590b6c11a109ef36f802861f1b` contained [a Rust 2024 manifest](Cargo.toml), [a lockfile with one package](Cargo.lock) and [an empty library](src/lib.rs). The repository was local with no remote. The plan uses `local/SparseKV` as a placeholder repository identifier. It does not identify a GitHub project.
+The independent [service library](service/Cargo.toml) accepts an injected backend. Its local adapter takes a raw store with prepared reads, a disjoint cache store and a bounded source. [HTTP](docs/http.md) and [WebSockets](docs/websocket.md) share caller admission, operations, workers and timeouts. Backend shutdown drains workers and releases retained plans. A disconnected client can leave an unresolved source write fenced. Follow the [recovery procedure](docs/http.md#recover-an-uncertain-source-write) before serving that key again.
 
-The next implementer should verify the current branch, pending changes, crate inputs and [feature plan](docs/plans/sparsekv/plan.json) before editing. If the contract already exists, compare its evidence with the [node checks](docs/plans/sparsekv/nodes/kv-01.json) and choose the next ready feature. Keep machine plan edits in the plan tool. The paths in each node describe future work.
+## Checks to run
 
-## Deliver the first contract
+From the repository root, use a cached Rust 2024 toolchain and locked dependencies. Record the tested revision, selected targets and outcomes. These runtime checks remain unverified here.
 
-1. **Specify outcomes.** Use the KV-01 paths to document opaque byte keys and values, missing versus empty results, capacity limits and error precedence. Define conditional writes against a revision token and make a record invisible when the clock reaches its deadline.
-2. **Define the Rust types.** Expose the request, result and error types needed by a downstream caller. Keep the crate dependency-free. Limit the reference map and controllable clock to the test harness.
-3. **Freeze the test trace.** Write expected results before implementing the oracle. Insert a binary key with an empty value, overwrite it conditionally, reject a stale token and check that the prior value survives a rejected oversized write. Advance time to the deadline, reinsert the key and verify the old token cannot affect its replacement. Cover deletion and a subsequent miss.
-4. **Verify and record the result.** The proposed check is `cargo test --locked --offline --test contract` in an authorized test environment. It has not run because the target does not exist yet. Confirm that the consumer test uses only public types and that the lockfile still lists one package. Update the overview and record the tested revision, command and outcomes against KV-01. An oracle pass establishes the contract only.
+```sh
+cargo test --locked --offline
+cargo test --manifest-path service/Cargo.toml --locked --offline --test http --test websocket
+cargo test --manifest-path service/Cargo.toml --locked --offline --doc
+```
 
-## Continue without guessing the ECS interface
+The [shared trace](tests/common/trace.rs) checks expiry, replacement, deletion and rejected writes. The [loopback fixtures](service/tests/common/mod.rs) let each client exercise the same independent store, plan and source. The [stream tests](service/tests/websocket.rs) include bounded transfers, cancellation and late settlement. A successful fixture run establishes only the exercised adapter behavior.
 
-After KV-01, build the [typed catalog](docs/plans/sparsekv/nodes/kv-02.json). The [script preparation tests](docs/plans/sparsekv/nodes/sql-01.json) can use catalog fixtures while the ECS team works.
+## Remaining engine and packaging checks
 
-Before integrating storage, obtain the [minimum ECS evidence](docs/plans/sparsekv/nodes/ecs-00.json) from the upstream team. Verify the public interface and deterministic stage guarantees for every world. Record the approved revision and effective crate features. Leave the adapter pending until that evidence exists, then confirm the resolved dependency matches it and replay the baseline trace in two fresh worlds.
+1. Review the [release import](docs/farwake.md) and [compatibility evidence](docs/ecs-compatibility.md). A development candidate cannot establish support for a released crate. Confirm the owner-approved published revision, effective features, license, typed storage access and deterministic ordering and commit boundaries in every world. Run both Kernel and storage consumers on that exact revision.
+2. Integrate archetype storage, index and expiry changes as one atomic operation. Replay the key trace in fresh worlds. Prove snapshot consistency and read budgets against the engine. Keep SQL preparation and execution in SparseKV.
+3. Verify the [runtime matrix](docs/plans/sparsekv/nodes/ecs-opt.json) against that same engine and feature set. Measure cold and repeated reads separately. Repeat transport, recovery and shutdown checks on the released adapter before claiming native or container parity.
 
-Match the later [runtime matrix](docs/plans/sparsekv/nodes/ecs-opt.json) against that same approved and resolved dependency. If the revision or features differ, keep the matrix pending. The baseline can continue. A separately authorized dependency change requires refreshed upstream evidence and a successful baseline replay before the [runtime and storage checks](ROADMAP.md#runtime-and-storage-checks) can proceed.
+The service is a library. Packaging a service executable and container remains future work. External deployment requires an [owner decision](ROADMAP.md#decisions-reserved-for-the-owner).
