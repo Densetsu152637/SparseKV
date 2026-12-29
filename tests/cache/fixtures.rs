@@ -12,6 +12,7 @@ use sparsekv::{
 pub struct Controls {
     pub clock: Cell<u64>,
     pub offline: Cell<bool>,
+    pub panic_on_next_put: Cell<bool>,
 }
 
 impl Controls {
@@ -72,6 +73,9 @@ impl Kv for Store<'_> {
 
     fn put(&mut self, request: Put<'_>) -> Result<PutOutcome, Error> {
         self.limits().validate_put(request)?;
+        if self.controls.panic_on_next_put.replace(false) {
+            panic!("interrupted cache publication");
+        }
         let expires_at = request.expiry.resolve(self.sample()?)?;
         let current = self.record(request.key).map(|row| row.revision);
         if !request.condition.allows(current) {

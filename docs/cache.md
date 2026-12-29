@@ -4,7 +4,7 @@
 
 Use `sparsekv::cache::Cache::new(store, max_pending_keys)` with a private [`Kv` implementation](../src/lib.rs). Start with an empty cache or a verified copy of the source. Route every access and mutation for a key through the same coordinator. Include any tenant, authorization or schema scope that changes the answer in the key. The application owns serialization and the source of truth.
 
-A fence is a reservation that hides the previous cached value. While a write owns the key, reads, fills, invalidations and new writes to that key return `CacheError::Fenced`. A previously returned snapshot remains a copy of what was visible at its read time. Other keys can proceed between calls, subject to admission limits.
+A fence is a reservation that hides the previous cached value. While a write owns the key, new valid reads, fill requests, invalidations and writes to that key fail admission with `CacheError::Fenced`. Invalid input can fail validation first. Completing a fill issued before the write returns `CacheError::Stale` because the write retired its token. A previously returned snapshot remains a copy of what was visible at its read time. Other keys can proceed between calls, subject to admission limits.
 
 ## Read and fill
 
@@ -45,7 +45,7 @@ An adapter must classify every possibly committed failure as `SourceError::Unkno
 
 ## Reconcile a lost reply
 
-Capture `pending(key)` **before** checking the authority. It returns the current write generation even if the original caller dropped its handle. First establish that the old operation has settled and cannot commit later. Use a definitive operation status or another ordering guarantee from the source. A read racing a still-running writer is insufficient.
+Capture `pending(key)` **before** checking the authority. It returns the current write generation even if the original caller dropped its handle. Match the recovered token to the specific source operation whose outcome you are checking. The same key may already have a newer writer. If you cannot establish the match, leave the key fenced. Verify that the matching operation has settled and cannot commit later. Use a definitive operation status or another ordering guarantee from the source. A read racing a still-running writer is insufficient.
 
 With that generation, call `reconcile(key, &intent, result)` using the known final state. Refresh with confirmed bytes or invalidate with a confirmed put or deletion. A failed publication leaves the key fenced under a new generation. Start recovery again with a fresh handle. A stale, foreign or wrong-key token cannot publish or release another operation. Never combine a saved old result with a newer handle.
 

@@ -198,6 +198,43 @@ fn interruption_during_source_dispatch_keeps_the_key_unavailable() {
 }
 
 #[test]
+fn panic_during_cache_confirmation_retires_the_intent_before_recovery() {
+    let controls = Controls::default();
+    let mut cache = controls.cache(1, 1);
+    let mut origin = Origin::default();
+    seed(&mut cache, KEY, b"old");
+    let intent = cache.begin_write(KEY).unwrap();
+    origin.external_put(KEY, b"new");
+    controls.panic_on_next_put.set(true);
+    let interrupted = catch_unwind(AssertUnwindSafe(|| {
+        cache.confirm(KEY, &intent, origin.settled(KEY))
+    }))
+    .unwrap_err();
+    assert_eq!(
+        interrupted.downcast_ref::<&str>(),
+        Some(&"interrupted cache publication")
+    );
+
+    let recovery = cache.pending(KEY).unwrap();
+    assert_ne!(recovery, intent);
+    assert_eq!(cache.reject(KEY, &intent), Err(CacheError::Stale));
+    assert_eq!(
+        cache.confirm(KEY, &intent, Confirmation::Delete),
+        Err(CacheError::Stale)
+    );
+    assert_eq!(
+        cache.reconcile(KEY, &intent, Confirmation::Put),
+        Err(CacheError::Stale)
+    );
+    assert_eq!(cache.get(KEY), Err(CacheError::Fenced));
+    cache
+        .reconcile(KEY, &recovery, origin.settled(KEY))
+        .unwrap();
+    assert_eq!(hit(&mut cache, KEY).value, b"NEW");
+    assert!(origin.calls.is_empty());
+}
+
+#[test]
 fn a_lost_write_aside_handle_never_releases_a_fence_or_revives_an_old_callback() {
     let controls = Controls::default();
     let mut cache = controls.cache(2, 1);
@@ -381,6 +418,32 @@ fn fills_lose_to_a_write_even_if_it_is_rejected_or_the_key_returns_to_absence() 
         Err(CacheError::Stale)
     );
     assert_eq!(hit(&mut cache, KEY).value, b"NEW");
+}
+
+#[test]
+fn rejection_before_or_at_expiry_preserves_the_original_deadline() {
+    for rejection_time in [14, 15] {
+        let controls = Controls::default();
+        let mut cache = controls.cache(1, 1);
+        controls.clock.set(10);
+        let (_, fill) = cache.begin_fill(KEY).unwrap();
+        let timed = Canonical::new(b"old").with_expiry(Expiry::TtlMillis(5));
+        cache.finish_fill(KEY, &fill, timed).unwrap();
+        let before = hit(&mut cache, KEY);
+        assert_eq!(before.expires_at, Some(Deadline::from_millis(15)));
+
+        controls.clock.set(13);
+        let intent = cache.begin_write(KEY).unwrap();
+        controls.clock.set(rejection_time);
+        assert_eq!(cache.get(KEY), Err(CacheError::Fenced));
+        cache.reject(KEY, &intent).unwrap();
+        assert_eq!(cache.pending(KEY), None);
+        if rejection_time < 15 {
+            assert_eq!(hit(&mut cache, KEY), before);
+            controls.clock.set(15);
+        }
+        assert_eq!(cache.get(KEY), Ok(Lookup::Missing));
+    }
 }
 
 #[test]
