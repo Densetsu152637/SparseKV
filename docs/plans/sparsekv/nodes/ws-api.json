@@ -61,7 +61,7 @@
   "security": true,
   "securityReason": "Auth, bounded protocol decoding and resource use across a process boundary",
   "size": "large",
-  "status": "pending",
+  "status": "in progress",
   "title": "Stream bounded request and response data over WebSockets",
   "tree": "WS-API"
 }
