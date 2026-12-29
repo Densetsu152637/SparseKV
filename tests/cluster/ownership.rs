@@ -404,3 +404,55 @@ fn deadline_reached_during_copy_is_invisible_at_the_first_destination_read() {
         );
     }
 }
+
+#[test]
+fn failed_install_advances_the_clock_without_changing_the_frozen_cutoff() {
+    let cluster = Cluster::new(1);
+    let row = store(&cluster, KEY, b"expired on failure");
+    assert_eq!(row.expires_at, Some(Deadline::from_millis(120)));
+    let destination = node(2, 2);
+    let mut state = cluster.shard(0);
+    let image = state.freeze(clock(110));
+    let Shard {
+        ownership, data, ..
+    } = &mut *state;
+    assert_eq!(
+        ownership.activate(
+            destination,
+            Some(clock(120)),
+            Some(data),
+            Some(image.clone()),
+            |_| Err(Fault::Unavailable)
+        ),
+        Err(Fault::Unavailable)
+    );
+    assert_eq!(
+        state.activate(destination, clock(119), Some(image.clone())),
+        Err(Fault::Clock)
+    );
+    assert_eq!(image.cutoff.floor, clock(110));
+    state
+        .activate(destination, clock(120), Some(image))
+        .unwrap();
+    drop(state);
+    cluster.at(120);
+    assert_eq!(
+        cluster.raw(tenant(1), KEY),
+        Ok(ReadReply::Record(Lookup::Missing))
+    );
+}
+
+#[test]
+fn large_incarnations_do_not_alias_or_overflow_plan_instances() {
+    let cluster = Cluster::new(1);
+    let original = cluster.shard(0).local.id();
+    cluster.move_to(0, node(2, 1_u64 << 48));
+    let middle = cluster.shard(0).local.id();
+    cluster.move_to(0, node(1, (1_u64 << 48) + 1));
+    let current = cluster.shard(0);
+    assert_ne!(middle, original);
+    for previous in [original, middle] {
+        assert_eq!(current.local.check(previous), Err(ReadError::WrongInstance));
+    }
+    assert_eq!(current.local.check(current.local.id()), Ok(()));
+}

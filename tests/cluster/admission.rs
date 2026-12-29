@@ -154,3 +154,27 @@ fn guessed_high_numbers_never_advance_the_issuer_or_starve_other_tenants() {
         Ok(ReadReply::Record(Lookup::Missing))
     );
 }
+
+#[test]
+fn short_lived_through_writes_cannot_accumulate_in_cache_or_snapshot() {
+    use crate::model::{LIMITS, clock, node};
+    use sparsekv::Expiry;
+    let iterations = 2 * LIMITS.max_entries + 1;
+    let cluster = Cluster::bounded(1, capacity(2, 2, 2), capacity(2, iterations, iterations));
+    for index in 0..iterations {
+        cluster.at(100 + index as u64);
+        let key = index.to_be_bytes();
+        let caller = tenant(index as u128 + 1);
+        let put = Put::new(&key, b"short").with_expiry(Expiry::TtlMillis(1));
+        let attempt = cluster.reserve(caller, Mutation::Put(Mode::WriteThrough, put));
+        assert!(cluster.apply(caller, attempt).is_ok());
+        assert_eq!(cluster.shard(0).data.retained(), (1, 1));
+    }
+    let mut state = cluster.shard(0);
+    let cutoff = clock(100 + iterations as u64);
+    let image = state.freeze(cutoff);
+    assert_eq!(image.data.retained(), (0, 0));
+    assert_eq!(image.journal.occupied(), iterations);
+    state.activate(node(2, 2), cutoff, Some(image)).unwrap();
+    assert_eq!(state.data.retained(), (0, 0));
+}

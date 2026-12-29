@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::num::{NonZeroU16, NonZeroU64};
 
-use crate::{Condition, Deadline, Delete, Expiry, Put, PutOutcome};
+use crate::{Condition, Deadline, Delete, DeleteOutcome, Expiry, Put, PutOutcome};
 
 use super::{
     Attempt, Capacity, Clock, Effect, EffectError, Fault, Mode, Mutation, MutationId, Receipt,
@@ -285,6 +285,9 @@ impl Journal {
         keys.remove(key);
         if keys.is_empty() {
             self.pending.remove(&tenant);
+        } else if keys.capacity() > keys.len().saturating_mul(4) {
+            // A single unresolved key must not pin this tenant's peak allocation.
+            keys.shrink_to_fit();
         }
         result
     }
@@ -292,11 +295,91 @@ impl Journal {
 
 fn matches_effect(effect: &Effect<'_>, receipt: Receipt) -> bool {
     match (effect.attempt.mutation, receipt) {
-        (Mutation::Put(_, _), Receipt::Put(PutOutcome::Stored(_), deadline)) => {
-            deadline == effect.expires_at
+        (Mutation::Put(_, put), Receipt::Put(PutOutcome::Stored(revision), deadline)) => {
+            deadline == effect.expires_at && put.condition != Condition::Matches(revision)
         }
-        (Mutation::Put(_, _), Receipt::Put(PutOutcome::Conflict, None))
-        | (Mutation::Delete(_, _), Receipt::Delete(_)) => true,
+        (Mutation::Put(_, put), Receipt::Put(PutOutcome::Conflict, None)) => {
+            put.condition != Condition::Any
+        }
+        (Mutation::Delete(_, delete), Receipt::Delete(outcome)) => match outcome {
+            DeleteOutcome::Deleted => delete.condition != Condition::Absent,
+            DeleteOutcome::Missing => !matches!(delete.condition, Condition::Matches(_)),
+            DeleteOutcome::Conflict => delete.condition != Condition::Any,
+        },
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU128;
+
+    use super::*;
+    use crate::cluster::{FencedParticipant, Node, Owner, Router};
+
+    struct Delayed;
+
+    impl FencedParticipant for Delayed {
+        fn commit(&mut self, _: &Effect<'_>) -> Result<Receipt, EffectError> {
+            Err(EffectError::Unknown)
+        }
+
+        fn recover(&mut self, _: &Effect<'_>) -> Result<Receipt, EffectError> {
+            Err(EffectError::Rejected)
+        }
+    }
+
+    #[test]
+    fn a_remaining_effect_keeps_its_fence_without_pinning_peak_capacity() {
+        const SLOTS: usize = 128;
+        let mut journal = Journal::new(Retention {
+            slots: Capacity {
+                per_tenant: SLOTS,
+                per_shard: SLOTS,
+                total: SLOTS,
+            },
+            window_ms: NonZeroU64::MIN,
+        });
+        let tenant = Tenant::from_authenticated(NonZeroU128::MIN);
+        let owner = Owner {
+            node: Node {
+                id: NonZeroU64::MIN,
+                incarnation: NonZeroU64::MIN,
+            },
+            epoch: NonZeroU64::MIN,
+        };
+        let router = Router::new(NonZeroU16::MIN, 8);
+        let route = router.route(tenant, b"k", &[owner]).unwrap();
+        let now = Clock {
+            domain: NonZeroU64::MIN,
+            millis: 1,
+        };
+        let keys: Vec<_> = (0..SLOTS).map(usize::to_be_bytes).collect();
+        let mut requests = Vec::new();
+        for key in &keys {
+            let mutation = Mutation::Delete(Mode::Raw, Delete::new(key));
+            let id = journal.issue(route, now, mutation).unwrap();
+            let attempt = Attempt { id, mutation };
+            assert_eq!(
+                journal.apply(route, now, attempt, Target::Store(&mut Delayed)),
+                Err(Fault::Ambiguous)
+            );
+            requests.push(attempt);
+        }
+        let peak = journal.pending[&tenant].capacity();
+        for &attempt in &requests[1..] {
+            assert_eq!(
+                journal.recover(route, now, attempt, Target::Store(&mut Delayed)),
+                Err(Fault::NotCommitted)
+            );
+        }
+        assert!(journal.pending[&tenant].capacity() < peak / 2);
+        assert_eq!(journal.readable(tenant, &keys[0]), Err(Fault::Ambiguous));
+        assert_eq!(journal.readable(tenant, &keys[1]), Ok(()));
+        assert_eq!(
+            journal.recover(route, now, requests[0], Target::Store(&mut Delayed)),
+            Err(Fault::NotCommitted)
+        );
+        assert!(journal.pending.is_empty());
     }
 }

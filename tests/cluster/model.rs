@@ -74,7 +74,7 @@ impl Shard {
         Self {
             ownership: Ownership::bootstrap(boundary, LIMITS, retention).unwrap(),
             data: Data::default(),
-            local: Local::new(owner.node, shard),
+            local: Local::new().expect("initial fixture namespace"),
             reads: 0,
             dispatches: 0,
             injection: Injection::Normal,
@@ -83,9 +83,14 @@ impl Shard {
     }
 
     pub fn freeze(&mut self, now: Clock) -> Snapshot<Data> {
-        self.ownership
-            .freeze(self.ownership.owner(), Some(now), Some(&self.data))
-            .unwrap()
+        let mut live = self.data.clone();
+        live.reclaim(now);
+        let image = self
+            .ownership
+            .freeze(self.ownership.owner(), Some(now), Some(&live))
+            .unwrap();
+        self.data = live;
+        image
     }
 
     pub fn activate(
@@ -94,23 +99,23 @@ impl Shard {
         now: Clock,
         image: Option<Snapshot<Data>>,
     ) -> Result<Owner, Fault> {
-        let shard = image.as_ref().map(|copy| copy.cutoff.shard);
         let mut staged = None;
         let owner =
             self.ownership
-                .activate(target, Some(now), Some(&self.data), image, |data| {
-                    staged = Some(data);
+                .activate(target, Some(now), Some(&self.data), image, |mut data| {
+                    let local = Local::new()?;
+                    data.reclaim(now);
+                    staged = Some((data, local));
                     Ok(())
                 })?;
-        self.data = staged.unwrap();
-        self.local = Local::new(owner.node, shard.unwrap());
+        (self.data, self.local) = staged.expect("activation installed a verified image");
         Ok(owner)
     }
 
     fn observe(&mut self, tx: Transaction, read: Read<'_>) -> Result<ReadReply, Fault> {
         let data = &self.data;
         let observed = &mut self.reads;
-        let local = &self.local;
+        let local = &mut self.local;
         self.ownership.read(tx, read, |route, now, read| {
             let key = read.key()?;
             let mut lookup = || {

@@ -11,6 +11,8 @@ mod ownership;
 mod participant;
 #[path = "cluster/projection.rs"]
 mod projection;
+#[path = "cluster/receipts.rs"]
+mod receipts;
 #[path = "cluster/replay.rs"]
 mod replay;
 

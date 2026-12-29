@@ -40,7 +40,7 @@ fn expected_record() -> ReadReply {
     }))
 }
 
-fn assert_fenced(cluster: &Cluster) {
+pub(super) fn assert_fenced(cluster: &Cluster) {
     let caller = tenant(1);
     let request = cluster.request(caller, KEY);
     let server = cluster.server(request.route.owner.node);

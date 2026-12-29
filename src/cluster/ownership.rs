@@ -76,6 +76,9 @@ pub struct Snapshot<T> {
 /// Never create a new instance to recover an existing shard.
 pub struct Ownership {
     boundary: Cutoff,
+    // Advance on trusted observations even if a frozen transfer fails. The
+    // cutoff must remain immutable while the same image is retried.
+    observed: Clock,
     limits: Limits,
     journal: Journal,
     frozen: bool,
@@ -96,6 +99,7 @@ impl Ownership {
         }
         Ok(Self {
             boundary,
+            observed: boundary.floor,
             limits,
             journal: Journal::new(retention),
             frozen: false,
@@ -113,9 +117,14 @@ impl Ownership {
         &self.journal
     }
 
+    fn observe(&mut self, sample: Option<Clock>) -> Result<Clock, Fault> {
+        self.observed = self.observed.advance(sample)?;
+        Ok(self.observed)
+    }
+
     fn authorize(&mut self, tx: Transaction, key: &[u8]) -> Result<Clock, Fault> {
         let route = tx.request.route;
-        let now = self.boundary.floor.advance(tx.clock)?;
+        let now = self.observe(tx.clock)?;
         if self.frozen {
             return Err(Fault::Frozen);
         }
@@ -133,7 +142,6 @@ impl Ownership {
         if tx.executing != self.owner().node || route.owner != self.owner() {
             return Err(Fault::StaleOwner);
         }
-        self.boundary.floor = now;
         Ok(now)
     }
 
@@ -198,6 +206,7 @@ impl Ownership {
         clock: Option<Clock>,
         original: Option<&T>,
     ) -> Result<Snapshot<T>, Fault> {
+        let now = self.observe(clock)?;
         if self.frozen {
             return Err(Fault::Frozen);
         }
@@ -205,7 +214,7 @@ impl Ownership {
             return Err(Fault::StaleOwner);
         }
         let original = original.ok_or(Fault::Unavailable)?;
-        self.boundary.floor = self.boundary.floor.advance(clock)?;
+        self.boundary.floor = now;
         self.frozen = true;
         Ok(Snapshot {
             cutoff: self.boundary,
@@ -217,6 +226,7 @@ impl Ownership {
     /// Compare the received image against the independently retained original.
     /// Installation and publication of the new epoch must be one transaction.
     /// A rejected image or failed install leaves the original frozen for retry.
+    /// Retain the trusted observed clock floor even when installation fails.
     pub fn activate<T: Eq>(
         &mut self,
         target: Node,
@@ -225,7 +235,7 @@ impl Ownership {
         received: Option<Snapshot<T>>,
         install: impl FnOnce(T) -> Result<(), Fault>,
     ) -> Result<Owner, Fault> {
-        let now = self.boundary.floor.advance(clock)?;
+        let now = self.observe(clock)?;
         let image = received.ok_or(Fault::Incomplete)?;
         let original = original.ok_or(Fault::Unavailable)?;
         if !self.frozen
