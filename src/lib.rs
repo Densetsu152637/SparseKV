@@ -30,6 +30,7 @@ use std::fmt;
 
 pub mod cache;
 pub mod catalog;
+pub mod cluster;
 mod contract;
 pub mod sql;
 
