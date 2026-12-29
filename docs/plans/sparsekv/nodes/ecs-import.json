@@ -49,7 +49,7 @@
   "security": true,
   "securityReason": "Upstream release selection and limited update branch permissions.",
   "size": "large",
-  "status": "pending",
+  "status": "in progress",
   "title": "Track published Farwake ECS versions with Cargo and Dependabot",
   "tree": "ECS-IMPORT"
 }
