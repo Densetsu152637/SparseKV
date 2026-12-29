@@ -273,6 +273,19 @@ class ReleaseFixture(unittest.TestCase):
                     _plan(self.api, SCAFFOLD, "propose")
 
 
+def _target(branch: str, commit: str) -> Record:
+    return {"repo": {"full_name": REPOSITORY}, "ref": branch, "sha": commit}
+
+
+def _draft() -> Record:
+    return {
+        "number": 42,
+        "draft": True,
+        "head": _target(BRANCH, HEAD),
+        "base": _target("main", BASE),
+    }
+
+
 class ProposalFixture(unittest.TestCase):
     """Model restricted writes, interrupted retries and duplicate reviews."""
 
@@ -281,6 +294,9 @@ class ProposalFixture(unittest.TestCase):
         self.changes = SCAFFOLD.imported(self.release).files()
         self.branch = False
         self.pull = False
+        self.response = _draft()
+        self.tips = {BRANCH: HEAD, "main": BASE}
+        self.confirmed: list[str] = []
         self.alternate = False
         self.denied = ""
         self.tree = TREE
@@ -319,8 +335,13 @@ class ProposalFixture(unittest.TestCase):
             self.assertEqual(endpoint, "/pulls")
             self.assertTrue(data["draft"])
             self.assertEqual(data["head"], BRANCH)
+            self.assertEqual(data["base"], "main")
             self.pull = True
-            return {"number": 42, "draft": True}, False
+            return self.response, False
+        if self.pull and endpoint.startswith("/git/ref/heads/"):
+            branch = endpoint.removeprefix("/git/ref/heads/")
+            self.confirmed.append(branch)
+            return {"ref": f"refs/heads/{branch}", "object": {"sha": self.tips[branch]}}, False
         if endpoint == "/git/ref/heads/main":
             return {"ref": "refs/heads/main", "object": {"sha": BASE}}, False
         if endpoint.startswith("/pulls?state=all&head="):
@@ -350,12 +371,54 @@ class ProposalFixture(unittest.TestCase):
             self.assertIn(f"/compare/main...{BRANCH}", log.getvalue())
             self.assertIn(f"gh pr create --draft --head {BRANCH}", log.getvalue())
         self.denied = ""
-        propose(GitHub(), self.release, self.changes)
+        with redirect_stdout(io.StringIO()) as log:
+            propose(GitHub(), self.release, self.changes)
+        self.assertIn(f"Opened draft https://github.com/{REPOSITORY}/pull/42", log.getvalue())
+        self.assertCountEqual(self.confirmed, [BRANCH, "main"])
         writes = self.writes.copy()
         propose(GitHub(), self.release, self.changes)
         self.assertEqual(writes.count("/git/refs"), 1)
         self.assertEqual(writes, self.writes)
         self.assertTrue(self.pull)
+
+    def _expect_manual_review(self) -> None:
+        self.pull = False
+        self.writes.clear()
+        self.confirmed.clear()
+        with redirect_stdout(io.StringIO()) as log:
+            with self.assertRaisesRegex(EvidenceError, "manual review"):
+                propose(GitHub(), self.release, self.changes)
+        self.assertNotIn("Opened draft", log.getvalue())
+        self.assertEqual(self.writes.count("/pulls"), 1)
+        self.assertEqual(self.writes[-1], "/pulls")
+
+    def test_missing_draft_evidence_stops_after_one_post(self) -> None:
+        for field in ("number", "draft", "head", "base"):
+            with self.subTest(field=field):
+                self.response = _draft()
+                del self.response[field]
+                self._expect_manual_review()
+        self.response = {**_draft(), "draft": False}
+        self._expect_manual_review()
+
+    def test_reject_moved_or_substituted_draft_endpoints(self) -> None:
+        for side, branch, commit in (("head", BRANCH, HEAD), ("base", "main", BASE)):
+            for mismatch in (
+                {"ref": "other"},
+                {"sha": TREE},
+                {"repo": None},
+                {"repo": {"full_name": "other/SparseKV"}},
+            ):
+                with self.subTest(side=side, mismatch=mismatch):
+                    self.response = _draft()
+                    self.response[side] = {**_target(branch, commit), **mismatch}
+                    self._expect_manual_review()
+
+    def test_live_tips_must_still_match_after_a_valid_response(self) -> None:
+        for branch in ("main", BRANCH):
+            with self.subTest(branch=branch), patch.dict(self.tips, {branch: TREE}):
+                self._expect_manual_review()
+                self.assertCountEqual(self.confirmed, [BRANCH, "main"])
 
     def test_equivalent_open_review_from_another_branch_blocks_writes(self) -> None:
         self.alternate = True

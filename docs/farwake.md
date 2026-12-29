@@ -43,6 +43,12 @@ manifest, including forks. Reuse the existing review. Stop for maintainer
 review if the branch differs or the proposal was closed. A retry can
 resume an exact match after GitHub denies PR creation.
 
+After submitting a draft, the workflow verifies both repository names,
+branch names and commits in the response and reads both branch tips
+again. If confirmation is incomplete or either tip moved, stop for
+manual review of the existing branch and any PR. Do not submit another
+request or overwrite either branch.
+
 If the branch is absent, create `updates/farwake-ecs` from the clean
 default branch. If it exists, use the compare link in the check summary
 to inspect the proposed changes. Never overwrite it. Recovery requires

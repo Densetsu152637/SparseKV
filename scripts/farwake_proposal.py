@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import Iterator
+from http.client import HTTPException
 from urllib.parse import quote
 
 from farwake_release import (
@@ -95,6 +96,49 @@ def _ensure_branch(api: GitHub, base: str, tree: str, title: str) -> str:
     return head
 
 
+def _open_draft(
+    api: GitHub, release: Release, title: str, tips: dict[str, tuple[str, str]]
+) -> int:
+    # Creating a PR accepts branch names, not expected SHAs. A successful POST
+    # may have raced another push, so verify the receipt and both live tips.
+    try:
+        result = api.object(
+            f"{API}/pulls",
+            {
+                "head": tips["head"][0],
+                "base": tips["base"][0],
+                "draft": True,
+                "title": title,
+                "body": (
+                    f"Verify the published tag at {release.commit} and the adapter smoke test. "
+                    "Review upstream terms and approve any pending checks before merging. "
+                    "Storage integration remains separate."
+                ),
+            },
+        )
+        number = result.get("number")
+        if type(number) is not int or number < 1 or result.get("draft") is not True:
+            raise EvidenceError("Missing draft confirmation")
+        for side, (branch, commit) in tips.items():
+            actual = record(result.get(side))
+            require(
+                record(actual.get("repo")).get("full_name") == REPOSITORY
+                and actual.get("ref") == branch
+                and actual.get("sha") == commit,
+                f"Unexpected draft {side}",
+            )
+        live = {branch: _ref(api, branch) for branch, _ in tips.values()}
+        require(all(live[b] == oid for b, oid in tips.values()), "Branch moved after POST")
+        return number
+    except WriteDenied:
+        raise
+    except (KeyError, ValueError, TypeError, OSError, HTTPException) as error:
+        reason = str(error) if isinstance(error, EvidenceError) else "Incomplete confirmation"
+        raise EvidenceError(
+            f"{reason}. The draft may exist. Stop for manual review of {BRANCH}."
+        ) from error
+
+
 def propose(api: GitHub, release: Release, files: dict[str, str]) -> None:
     """Create a draft PR on the current default SHA. Never change an existing ref."""
     base, start = os.environ["DEFAULT_BRANCH"], sha(os.environ["GITHUB_SHA"])
@@ -119,22 +163,9 @@ def propose(api: GitHub, release: Release, files: dict[str, str]) -> None:
         )
         head = _ensure_branch(api, start, sha(tree["sha"]), title)
         require(_ref(api, BRANCH) == head and _ref(api, base) == start, "Branch changed")
-        result = api.object(
-            f"{API}/pulls",
-            {
-                "head": BRANCH,
-                "base": base,
-                "draft": True,
-                "title": title,
-                "body": (
-                    f"Verify the published tag at {release.commit} and the adapter smoke test. "
-                    "Review upstream terms and approve any pending checks before merging. "
-                    "Storage integration remains separate."
-                ),
-            },
-        )
+        tips = {"head": (BRANCH, head), "base": (base, start)}
+        number = _open_draft(api, release, title, tips)
     except WriteDenied:
         print(instructions(base))
         raise
-    require(result["draft"] is True, "Expected GitHub to create a draft")
-    print(f"Opened draft https://github.com/{REPOSITORY}/pull/{int(str(result['number']))}")
+    print(f"Opened draft https://github.com/{REPOSITORY}/pull/{number}")
