@@ -49,7 +49,7 @@
   "security": true,
   "securityReason": "Broker authentication must bind each request to the correct tenant, shard and ownership epoch.",
   "size": "large",
-  "status": "pending",
+  "status": "in progress",
   "title": "Exercise clustered point operations through both service adapters",
   "tree": "CLUSTER-SERVICE"
 }
