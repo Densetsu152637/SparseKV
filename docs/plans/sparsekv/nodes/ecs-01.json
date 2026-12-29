@@ -50,7 +50,7 @@
   "id": "ECS-01",
   "issues": [],
   "kind": "pr",
-  "notes": "Map the catalog to typed components on the verified ECS revision. Store the payload once in ECS. The lookup index maps a key to a validated entity identity. Exercise a collision and an injected allocation or capacity failure. Record the index memory and maintenance cost. Keep ECS types behind the Rust boundary. Implement the public key and invalidation contracts against the approved storage adapter. Preserve the cache coordinator and its fences across backend view changes. Refresh the service lock only after the public service APIs are in place, preserving the stored contract-only pre-engine baseline in history.",
+  "notes": "Map the catalog to typed components on the verified ECS revision. Store the payload once in ECS. The lookup index maps a key to a validated entity identity. Exercise a collision and an injected allocation or capacity failure. Record the index memory and maintenance cost. Keep ECS types behind the Rust boundary. Implement the public key and invalidation contracts against the approved storage adapter. Preserve the cache coordinator and its fences across backend view changes. Refresh the service lock only after the public service APIs are in place, preserving the stored contract-only pre-engine baseline in history. Promote the exact implementation and trace checked by ECS-STAGE after release approval. Keep only one implementation. Recheck the stable public API at this boundary and move the source and released witness together if the embedding layout changes.",
   "paths": [
     "Cargo.lock",
     "Cargo.toml",

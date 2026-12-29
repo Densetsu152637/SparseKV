@@ -1,0 +1,55 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "ECS-STAGE",
+      "text": "The shared public trace runs against a real Farwake World twice with equal outcomes. The source never relies on a second store for values or a mock ECS."
+    },
+    {
+      "done": false,
+      "origin": "ECS-STAGE",
+      "text": "A separate integration test inspects the real component rows through move, replacement, expiry, deletion, entity reuse and rejected capacity. The index and live row count remain consistent."
+    },
+    {
+      "done": false,
+      "origin": "ECS-STAGE",
+      "text": "Both cache modes use this implementation in the Rust consumer tests. Verify a source failure, unknown completion and recovery without stale success."
+    },
+    {
+      "done": false,
+      "origin": "ECS-STAGE",
+      "text": "A deterministic schedule witness checks a published stage followed by a rejected stage in two fresh worlds. No later failure undoes an earlier committed write."
+    },
+    {
+      "done": false,
+      "origin": "ECS-STAGE",
+      "text": "The exact source compiles using an isolated candidate manifest with default features disabled. No candidate coordinates, local paths or provisional dependency enter committed Cargo files. The core and service stay independently buildable."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "CACHE-API"
+  ],
+  "forest": "F-ECS-STAGE",
+  "group": "Storage",
+  "id": "ECS-STAGE",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Develop the storage implementation against the independently verified ECS API while the public pin is pending. Use the existing isolated adapter. A private offline Cargo manifest points to the same checked-in storage source, shared Rust trace and exact candidate revision. It must not change public manifests or lockfiles. Keep the world on its owning thread. Use typed components and validated world-local entities, one payload per key, one mutation commit, preflighted index changes and no observers. Retain the storage source for ECS-01. Keep SQL and application policy outside the ECS. Supply the same storage witness for the release review. This does not authorize deployment, public exposure of a candidate dependency or a change to the production backend.",
+  "paths": [
+    "adapters/farwake/checks/storage.rs",
+    "adapters/farwake/src/store/mod.rs",
+    "docs/ecs-storage.md"
+  ],
+  "prs": [],
+  "repos": [
+    "Densetsu152637/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "large",
+  "status": "pending",
+  "title": "Run private storage traces on a verified Farwake candidate",
+  "tree": "ECS-STAGE"
+}

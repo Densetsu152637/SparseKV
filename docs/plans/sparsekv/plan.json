@@ -38,6 +38,12 @@
       "title": "Track published Farwake ECS versions with Cargo and Dependabot"
     },
     {
+      "id": "F-ECS-STAGE",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Run private storage traces on a verified Farwake candidate"
+    },
+    {
       "id": "F-HTTP-API",
       "pinned": false,
       "repo": "Densetsu152637/SparseKV",
@@ -390,6 +396,12 @@
       "note": "replaced CLUSTER-SERVICE check 3",
       "op": "replace-check",
       "rev": 31
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-ECS-STAGE with ECS-STAGE",
+      "op": "forest-add",
+      "rev": 32
     }
   ],
   "schema": 3,

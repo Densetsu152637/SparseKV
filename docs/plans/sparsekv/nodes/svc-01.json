@@ -24,6 +24,11 @@
       "done": false,
       "origin": "SVC-01",
       "text": "A stalled client cannot prevent another admitted request from completing within its configured deadline."
+    },
+    {
+      "done": false,
+      "origin": "SVC-01",
+      "text": "Use the released adapter to demonstrate bounded queue admission, requester cancellation before dispatch, shutdown and loss of a reply after commit. No second mutation occurs on recovery."
     }
   ],
   "aliases": [],
@@ -37,7 +42,7 @@
   "id": "SVC-01",
   "issues": [],
   "kind": "pr",
-  "notes": "Keep service dependencies opt-in and use a private versioned request envelope. Define scope per instance. Authenticate before dispatch, bound decoding, connections, in-flight work and queued bytes, and redact secrets and payloads in errors. Run synthetic clients and inspect listener bindings and rejection counters. No public compatibility promise. Use the private HTTP and WebSocket adapters in the opt-in service crate with the real embedded engine. Retain the original check for deadline refusal before dispatch. An unacknowledged external write after dispatch has an unknown outcome until reconciled.",
+  "notes": "Keep service dependencies opt-in and use a private versioned request envelope. Define scope per instance. Authenticate before dispatch, bound decoding, connections, in-flight work and queued bytes, and redact secrets and payloads in errors. Run synthetic clients and inspect listener bindings and rejection counters. No public compatibility promise. Use the private HTTP and WebSocket adapters in the opt-in service crate with the real embedded engine. Retain the original check for deadline refusal before dispatch. An unacknowledged external write after dispatch has an unknown outcome until reconciled. When the engine world is thread-affine, construct and keep it on a dedicated owner thread. Use bounded channels to submit work, accounting for queued bytes and cancellation. Do not claim unsafe thread safety for the world.",
   "paths": [
     "docs/service.md",
     "service/Cargo.lock",

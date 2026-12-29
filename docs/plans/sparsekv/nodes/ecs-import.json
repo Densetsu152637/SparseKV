@@ -19,11 +19,17 @@
       "done": false,
       "origin": "ECS-IMPORT",
       "text": "Only create an update branch and review request. Test restricted permissions, repeatable manual manifest and lock generation, duplicate avoidance, then native Dependabot handoff after merge. No settings changes, automatic merges or upstream code running with write privileges."
+    },
+    {
+      "done": false,
+      "origin": "ECS-IMPORT",
+      "text": "A release candidate missing required World storage operations or changing dependency features fails the read-only build or manifest check before the writer can propose an update."
     }
   ],
   "aliases": [],
   "blockedReason": "",
   "depends": [
+    "ECS-STAGE",
     "KV-02"
   ],
   "forest": "F-ECS-IMPORT",
@@ -31,12 +37,13 @@
   "id": "ECS-IMPORT",
   "issues": [],
   "kind": "pr",
-  "notes": "Use the actual farwake-ecs crate from a published Densetsu152637/Farwake-Engine release. The older engine-ecs facade and development branches are ineligible. Keep the adapter separate while ECS-01 awaits storage approval. Check weekly, offer a manual check, review the first release import, and let native Cargo Dependabot propose later version tags. Validate proposed locks against a published release. Keep private keys, privileged builds, settings changes and automatic merges out. The package import does not approve ECS-00 storage behavior.",
+  "notes": "Use the actual farwake-ecs crate from a published Densetsu152637/Farwake-Engine release. The older engine-ecs facade and development branches are ineligible. Keep the adapter separate while ECS-01 awaits storage approval. Check weekly, offer a manual check, review the first release import, and let native Cargo Dependabot propose later version tags. Validate proposed locks against a published release. Keep private keys, privileged builds, settings changes and automatic merges out. The package import does not approve ECS-00 storage behavior. Use default-features = false for the initial release and verify the exact dependency shape thereafter. Exercise the real ECS-STAGE storage consumer and the public Kernel import independently before proposing the first release. Require the named tests to execute on subsequent update pull requests. Keep the write job data-only.",
   "paths": [
     ".github/dependabot.yml",
     ".github/workflows/farwake.yml",
     "adapters/farwake/Cargo.lock",
     "adapters/farwake/Cargo.toml",
+    "adapters/farwake/checks/kernel.rs",
     "adapters/farwake/src/lib.rs",
     "docs/farwake.md",
     "scripts/farwake.py",

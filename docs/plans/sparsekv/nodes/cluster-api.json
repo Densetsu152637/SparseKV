@@ -45,13 +45,20 @@
   "notes": "Add a usable standard-library router and scoped authority contract. Use an explicit version, stable virtual shard count, bounded placement, opaque tenant identity derived from authentication, full binary key and non-reused node incarnation. Shards progress independently. Routing is advisory. A backend must rederive placement and validate authority, incarnation and epoch in the same serialization boundary as reads and commits. Compare the full scoped key. New owners preserve revision tokens, absolute expiry, clock floor and pending mutation identities. Reject unavailable authority and unsupported effects. Keep the reference store and authority under tests. No process-local lock, exported handle, public listener or lease precheck can stand in for distributed authority. No promise of automatic high availability or linear speedup.",
   "paths": [
     "docs/clustering.md",
+    "src/cluster/admission.rs",
+    "src/cluster/history.rs",
     "src/cluster/mod.rs",
     "src/cluster/operations.rs",
     "src/cluster/ownership.rs",
     "src/cluster/routing.rs",
     "src/lib.rs",
     "tests/cluster.rs",
-    "tests/cluster/model.rs"
+    "tests/cluster/admission.rs",
+    "tests/cluster/model.rs",
+    "tests/cluster/ownership.rs",
+    "tests/cluster/participant.rs",
+    "tests/cluster/projection.rs",
+    "tests/cluster/replay.rs"
   ],
   "prs": [],
   "repos": [

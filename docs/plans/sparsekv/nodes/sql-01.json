@@ -64,8 +64,11 @@
   "kind": "pr",
   "notes": "Use a small read-only SQL grammar in SparseKV with typed placeholders. Reject unapproved functions and side effects. Test binding with a catalog fixture and supply values separately from script text. Measure retained plans including metadata and bindings against independent count and byte limits. Use distinct valid scripts and observe high-water marks across eviction, rejection and release. Keep SQL modules and parser dependencies out of ECS. Implement the public prepared-read interface. Preserve binding, projection, cancellation, ownership and error contracts. Local plan cache eviction and service admission are separate policies.",
   "paths": [
+    "docs/read-api.md",
     "docs/sql.md",
+    "src/catalog.rs",
     "src/sql/mod.rs",
+    "src/sql/parser.rs",
     "src/sql/prepare.rs",
     "tests/prepare.rs"
   ],
