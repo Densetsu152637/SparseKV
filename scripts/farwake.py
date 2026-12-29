@@ -4,8 +4,10 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
 import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
@@ -30,7 +32,13 @@ EXPORT = """
 /// The released ECS, exposed only by this adapter.
 pub use farwake_ecs as ecs;
 """
-WITNESS = {"name": "released_kernel", "path": "checks/kernel.rs"}
+TARGETS = (
+    ("released_kernel", "checks/kernel.rs"),
+    ("released_storage", "checks/storage.rs"),
+)
+STORAGE_TESTS = frozenset(
+    {"storage_contract", "storage_rows", "storage_cache", "storage_schedule"}
+)
 
 
 @dataclass(frozen=True)
@@ -69,7 +77,8 @@ class Adapter:
         dependencies = manifest["dependencies"]
         if CRATE in dependencies:
             allowed.add("test")
-            require(manifest.get("test") == [WITNESS], "Missing independent Kernel test")
+            tests = [{"name": name, "path": path} for name, path in TARGETS]
+            require(manifest.get("test") == tests, "Wrong Kernel or storage test target")
         require(set(manifest) == allowed and manifest["workspace"] == {}, "Unexpected workspace")
         require(dependencies["sparsekv"] == {"path": "../.."}, "Wrong core dependency")
         lock = tomllib.loads(self.lock)
@@ -88,7 +97,13 @@ class Adapter:
         if not isinstance(tag, str):
             raise EvidenceError("Invalid manifest tag")
         precedence(tag)
-        require(len(dependencies) == 2 and spec == {"git": GIT, "tag": tag}, "Wrong Git pin")
+        require(
+            len(dependencies) == 2
+            and set(spec) == {"git", "tag", "default-features"}
+            and spec["git"] == GIT
+            and spec["default-features"] is False,
+            "Wrong Git pin or ECS feature selection",
+        )
         require(len(crates) == 1 and EXPORT in self.library, "Missing ECS lock or export")
         package = crates[0]
         pin = Release(tag, sha(package["source"].rpartition("#")[2]), package["version"])
@@ -99,9 +114,11 @@ class Adapter:
         """Render the standard-library-only lock. Cargo verifies it in the read job."""
         previous = self.pin()
         if previous is None:
-            manifest = self.manifest + f'{CRATE} = {{ git = "{GIT}", tag = "{release.tag}" }}\n'
-            manifest += (
-                f'\n[[test]]\nname = "{WITNESS["name"]}"\npath = "{WITNESS["path"]}"\n'
+            manifest = self.manifest + (
+                f'{CRATE} = {{ git = "{GIT}", tag = "{release.tag}", default-features = false }}\n'
+            )
+            manifest += "".join(
+                f'\n[[test]]\nname = "{name}"\npath = "{path}"\n' for name, path in TARGETS
             )
             entry = (
                 f'[[package]]\nname = "{CRATE}"\nversion = "{release.version}"\n'
@@ -143,6 +160,33 @@ def verify(api: GitHub, candidate: Adapter, base: Adapter | None) -> Release | N
     return current
 
 
+def _require_sources() -> None:
+    for relative in (*[path for _, path in TARGETS], "src/store/mod.rs"):
+        source = ADAPTER / relative
+        require(source.is_file() and source.stat().st_size > 0, f"Missing {relative}")
+
+
+def verify_storage_report(lines: Iterable[str]) -> None:
+    """Require each storage trace and a clean, unfiltered Cargo test summary."""
+    passed: set[str] = set()
+    total = None
+    for line in lines:
+        if case := re.fullmatch(r"test (\S+) \.\.\. ok", line.strip()):
+            passed.add(case[1])
+        if line.startswith("test result:"):
+            summary = re.match(
+                r"test result: ok\. ([1-9][0-9]*) passed; 0 failed; 0 ignored; "
+                r"0 measured; 0 filtered out;",
+                line,
+            )
+            if summary is None or total is not None:
+                raise EvidenceError("Expected one complete, unfiltered storage suite")
+            total = int(summary[1])
+    missing = STORAGE_TESTS - passed
+    require(not missing, f"Missing passing storage tests {sorted(missing)}")
+    require(total == len(passed), "Storage test count does not match the report")
+
+
 def _report(message: str) -> None:
     print(message)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
@@ -174,6 +218,7 @@ def _plan(api: GitHub, adapter: Adapter, mode: str) -> None:
         _report("No published SemVer release contains farwake-ecs yet.")
         return
     planned = adapter.imported(newest)
+    _require_sources()
     if mode == "propose":
         require(planned.digest() == os.environ["BUILT_DIGEST"], "Release changed since build")
         propose(api, newest, planned.files())
@@ -189,9 +234,14 @@ def _plan(api: GitHub, adapter: Adapter, mode: str) -> None:
 
 def _main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("verify", "check", "prepare", "propose"))
+    parser.add_argument(
+        "mode", choices=("verify", "check", "prepare", "propose", "storage-report")
+    )
     parser.add_argument("--base", type=Path, help="PR base checkout for verification")
     args = parser.parse_args()
+    if args.mode == "storage-report":
+        verify_storage_report(sys.stdin)
+        return
     api = GitHub(os.getenv("GH_TOKEN", ""))
     adapter = Adapter.read(ADAPTER)
     if args.mode == "verify":
@@ -200,9 +250,11 @@ def _main() -> None:
             require((args.base / "Cargo.toml").is_file(), "Missing PR base")
             if (args.base / ADAPTER).exists():
                 base = Adapter.read(args.base / ADAPTER)
-        if verify(api, adapter, base) and (output := os.getenv("GITHUB_OUTPUT")):
-            with Path(output).open("a", encoding="ascii") as stream:
-                print("pinned=true", file=stream)
+        if verify(api, adapter, base):
+            _require_sources()
+            if output := os.getenv("GITHUB_OUTPUT"):
+                with Path(output).open("a", encoding="ascii") as stream:
+                    print("pinned=true", file=stream)
     else:
         _plan(api, adapter, args.mode)
 

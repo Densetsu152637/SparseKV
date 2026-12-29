@@ -71,6 +71,12 @@ jobs:
           cargo fmt --manifest-path adapters/farwake/Cargo.toml --check
           cargo test --locked --manifest-path adapters/farwake/Cargo.toml --doc | tee "$RUNNER_TEMP/docs.log"
           grep -Eq '^test result: ok\. [1-9][0-9]* passed;' "$RUNNER_TEMP/docs.log"
+      - name: Run every World storage trace with the released dependency
+        if: steps.verify.outputs.pinned == 'true' || steps.scan.outputs.digest != ''
+        shell: bash
+        run: |
+          cargo test --locked --manifest-path adapters/farwake/Cargo.toml --test released_storage -- --format pretty | tee "$RUNNER_TEMP/storage.log"
+          python3 -B scripts/farwake.py storage-report < "$RUNNER_TEMP/storage.log"
       - name: Exercise the released Kernel through the adapter
         if: steps.verify.outputs.pinned == 'true' || steps.scan.outputs.digest != ''
         shell: bash
