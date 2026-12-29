@@ -76,7 +76,7 @@
   "security": true,
   "securityReason": "Script text and parameters cross the query parser boundary.",
   "size": "few-medium",
-  "status": "pending",
+  "status": "in progress",
   "title": "Prepare typed read-only scripts with bounded planning",
   "tree": "SQL-01"
 }
