@@ -13,7 +13,7 @@
     {
       "done": false,
       "origin": "KV-01",
-      "text": "An injected clock reproduces the specified outcomes for compare-and-set, expiry at equality and a rejected oversized write."
+      "text": "The shared trace uses an injected clock to verify compare-and-set, a rejected oversized write and expiry at the exact deadline. After reinsertion, the expired record's revision token cannot change the replacement."
     },
     {
       "done": false,

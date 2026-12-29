@@ -48,7 +48,7 @@
     {
       "done": false,
       "origin": "SVC-03",
-      "text": "Both orderly session close and abrupt disconnect return retained plan count and bytes to their pre-session values."
+      "text": "Record the retained plan count and bytes after the first session prepares a plan. Once a second session confirms its own plan was admitted, both orderly close and abrupt disconnect of that session restore the recorded totals and leave the first session's handle executable."
     },
     {
       "done": false,

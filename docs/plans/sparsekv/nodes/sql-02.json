@@ -18,7 +18,7 @@
     {
       "done": false,
       "origin": "SQL-02",
-      "text": "Exceeding a visit, result-byte or time budget returns a limit error with no partial success."
+      "text": "Two statements each succeed with two measured visits under a three-visit limit. Running both in one script returns a limit error, releases the view and yields no partial result. Exceeding the script's result-byte or time limit has the same outcome."
     },
     {
       "done": false,

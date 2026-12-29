@@ -8,7 +8,7 @@ The first useful result will be a Rust application that can put, read, replace a
 
 Farwake ECS will own the live record in archetype storage. Each key will identify an entity with typed components for the key bytes, payload bytes, revision and optional expiry. A SparseKV index will map keys to validated entity identities so moving a row cannot redirect a lookup. SparseKV will commit changes to the components, index, expiry schedule and memory accounting together.
 
-SparseKV will map approved components to a versioned read catalog. A prepared script will bind typed values and read one committed view at a fixed expiry time. Limits will cover planning, snapshot creation, rows visited, aggregate state and output. An overrun will return an error and release the view. Retained plans will have separate count and byte limits. Closing a session will release its plans and invalidate its handles.
+SparseKV will map approved components to a versioned read catalog. A prepared script will bind typed values and read one committed view at a fixed expiry time. Limits on planning, snapshot creation, rows visited, aggregate state and output will apply across the entire script. An overrun will return an error and release the view. Retained plans will have separate count and byte limits. Closing a session will release its plans and invalidate its handles.
 
 The ECS team owns storage and execution primitives. SQL parsing, binding, execution and metrics stay in SparseKV. The workload example will use public Rust counters for rows visited and peak owned bytes so applications can repeat the measurements.
 

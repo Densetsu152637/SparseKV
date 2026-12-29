@@ -170,6 +170,46 @@
       "note": "replaced SVC-03 check 8",
       "op": "replace-check",
       "rev": 8
+    },
+    {
+      "check": 3,
+      "date": "2026-12-29",
+      "node": "KV-01",
+      "note": "replaced KV-01 check 3",
+      "op": "replace-check",
+      "rev": 9
+    },
+    {
+      "check": 4,
+      "date": "2026-12-29",
+      "node": "SQL-02",
+      "note": "replaced SQL-02 check 4",
+      "op": "replace-check",
+      "rev": 10
+    },
+    {
+      "check": 10,
+      "date": "2026-12-29",
+      "node": "SVC-03",
+      "note": "replaced SVC-03 check 10",
+      "op": "replace-check",
+      "rev": 11
+    },
+    {
+      "check": 4,
+      "date": "2026-12-29",
+      "node": "SQL-02",
+      "note": "replaced SQL-02 check 4",
+      "op": "replace-check",
+      "rev": 12
+    },
+    {
+      "check": 10,
+      "date": "2026-12-29",
+      "node": "SVC-03",
+      "note": "replaced SVC-03 check 10",
+      "op": "replace-check",
+      "rev": 13
     }
   ],
   "schema": 3,
