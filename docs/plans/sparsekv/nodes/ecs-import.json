@@ -3,22 +3,22 @@
     {
       "done": false,
       "origin": "ECS-IMPORT",
-      "text": "The Cargo Dependabot entry targets the adapter package and the exact farwake-ecs dependency. Ordinary core and service builds remain independent of engine downloads."
+      "text": "Native weekly Cargo Dependabot targets the adapter and farwake-ecs alone. Core and service lockfiles stay independent until ECS-01 explicitly approves and integrates the engine."
     },
     {
       "done": false,
       "origin": "ECS-IMPORT",
-      "text": "Fixtures cover no eligible crate, legacy facade only, unpublished tag, draft, newest compatible version, annotated tag, moved tag, stale and duplicate proposals. No unpublished fallback or branch-head dependency is generated."
+      "text": "Select the highest published SemVer with an eligible crate. Include advertised prereleases such as v0.13.0-experimental.1 and rank stable higher at the same version. Test page boundaries, no eligible crate, legacy facade, drafts, tag-only, moved and annotated tags and duplicate proposals."
     },
     {
       "done": false,
       "origin": "ECS-IMPORT",
-      "text": "An eligible release yields a compilable reviewed Cargo dependency and lock with the release commit. Validation rejects a different source or revision and still works without a release. A missing upstream release is visible."
+      "text": "An eligible release produces a compilable Cargo import and matching committed lock. Reject mismatched release, source and revision. Missing, truncated, unavailable or rate-limited evidence blocks updates and unverified pins. Distinguish an empty eligible set from a lookup failure."
     },
     {
       "done": false,
       "origin": "ECS-IMPORT",
-      "text": "The updater has only the permissions needed for a review branch and PR. A restricted repository gets clear recovery instructions. The updater never merges, enables settings or runs upstream code with write privileges."
+      "text": "Only create an update branch and review request. Test restricted permissions, repeatable manual manifest and lock generation, duplicate avoidance, then native Dependabot handoff after merge. No settings changes, automatic merges or upstream code running with write privileges."
     }
   ],
   "aliases": [],
@@ -31,7 +31,7 @@
   "id": "ECS-IMPORT",
   "issues": [],
   "kind": "pr",
-  "notes": "Use the actual farwake-ecs crate from a published Densetsu152637/Farwake-Engine release. The older engine-ecs facade and development branches are ineligible. Keep the adapter separate so ordinary clients never download the engine. Check weekly, offer a manual check, review the first release import, and let native Cargo Dependabot propose later version tags. Validate proposed locks against a published release. Keep private keys, privileged builds, settings changes and automatic merges out. The package import does not approve ECS-00 storage behavior.",
+  "notes": "Use the actual farwake-ecs crate from a published Densetsu152637/Farwake-Engine release. The older engine-ecs facade and development branches are ineligible. Keep the adapter separate while ECS-01 awaits storage approval. Check weekly, offer a manual check, review the first release import, and let native Cargo Dependabot propose later version tags. Validate proposed locks against a published release. Keep private keys, privileged builds, settings changes and automatic merges out. The package import does not approve ECS-00 storage behavior.",
   "paths": [
     ".github/dependabot.yml",
     ".github/workflows/farwake.yml",

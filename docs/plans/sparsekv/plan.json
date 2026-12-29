@@ -286,6 +286,38 @@
       "note": "added forest F-ECS-IMPORT with ECS-IMPORT",
       "op": "forest-add",
       "rev": 19
+    },
+    {
+      "check": 1,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 1",
+      "op": "replace-check",
+      "rev": 20
+    },
+    {
+      "check": 2,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 2",
+      "op": "replace-check",
+      "rev": 21
+    },
+    {
+      "check": 3,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 3",
+      "op": "replace-check",
+      "rev": 22
+    },
+    {
+      "check": 4,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 4",
+      "op": "replace-check",
+      "rev": 23
     }
   ],
   "schema": 3,
