@@ -42,6 +42,7 @@
     "CACHE-API",
     "ECS-00",
     "KV-02",
+    "TRAIN-01",
     "WS-API"
   ],
   "forest": "F-ECS-01",

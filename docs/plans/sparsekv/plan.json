@@ -104,6 +104,12 @@
       "title": "Replay the same key and SQL traces through both entry points"
     },
     {
+      "id": "F-TRAIN-01",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Check the embedded crate and optional service as one release candidate"
+    },
+    {
       "id": "F-WS-API",
       "pinned": false,
       "repo": "Densetsu152637/SparseKV",
@@ -262,6 +268,12 @@
       "note": "added forest F-WS-API with WS-API",
       "op": "forest-add",
       "rev": 17
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-TRAIN-01 with TRAIN-01",
+      "op": "forest-add",
+      "rev": 18
     }
   ],
   "schema": 3,
