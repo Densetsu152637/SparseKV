@@ -1,27 +1,27 @@
 {
   "acceptance": [
     {
-      "done": false,
+      "done": true,
       "origin": "KV-01",
       "text": "A downstream Rust test constructs every request and result variant using only the library and the standard library."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "KV-01",
       "text": "The test-only oracle reproduces the documented outcomes for missing, empty, binary, overwritten and deleted values."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "KV-01",
       "text": "The shared trace uses an injected clock to verify compare-and-set, a rejected oversized write and expiry at the exact deadline. After reinsertion, the expired record's revision token cannot change the replacement."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "KV-01",
       "text": "The locked dependency graph contains only SparseKV."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "KV-01",
       "text": "A downstream adapter implements the public synchronous key interface and reuses the frozen trace with borrowed requests and owned replies. No storage implementation is required by the library."
     }
@@ -34,7 +34,7 @@
   "id": "KV-01",
   "issues": [],
   "kind": "pr",
-  "notes": "Start here. Specify opaque byte keys and values, size limits, revision tokens, absence and error precedence. Keep the reference map under tests. Fix time and expected outputs in the shared trace so a later store cannot define its own oracle. Inspect the public surface and run the contract target in the authorized check environment.",
+  "notes": "Start here. Specify opaque byte keys and values, size limits, revision tokens, absence and error precedence. Keep the reference map under tests. Fix time and expected outputs in the shared trace so a later store cannot define its own oracle. Inspect the public surface and run the contract target in the authorized check environment.\n8fc890a7d44faed7ad6cf333af9ee1db52c90806 integrated in release/0.1.0. cargo test --locked --offline --test contract passed all ten tests. Both documentation examples passed. Cargo metadata lists one package with no dependencies. A test adapter implements the public interface. Engine conformance remains separate.",
   "paths": [
     "README.md",
     "docs/semantics.md",
@@ -50,7 +50,7 @@
   "security": false,
   "securityReason": "",
   "size": "few-medium",
-  "status": "in progress",
+  "status": "done",
   "title": "Define key operations and a deterministic reference trace",
   "tree": "KV-01"
 }

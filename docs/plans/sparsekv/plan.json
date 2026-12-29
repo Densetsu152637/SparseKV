@@ -4,109 +4,109 @@
     {
       "id": "F-CACHE-API",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Coordinate write-aside and write-through with a caller-supplied source"
     },
     {
       "id": "F-ECS-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Store live records in Farwake archetypes"
     },
     {
       "id": "F-ECS-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Verify optional indexes and regrouping across ECS runtimes"
     },
     {
       "id": "F-HTTP-API",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Serve versioned HTTP requests over the embedded contract"
     },
     {
       "id": "F-KV-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Define key operations and a deterministic reference trace"
     },
     {
       "id": "F-KV-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Describe typed components in a versioned read catalog"
     },
     {
       "id": "F-KV-03",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Make conditional writes, expiry and capacity atomic"
     },
     {
       "id": "F-PERF-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Measure prepared lookups and metrics under bounded load"
     },
     {
       "id": "F-READ-API",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Publish typed prepared read and resource contracts for embedded consumers"
     },
     {
       "id": "F-RUST-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Expose an embedded database with an explicit restart policy"
     },
     {
       "id": "F-SNAP-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Read a bounded consistent view of typed components"
     },
     {
       "id": "F-SQL-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Prepare typed read-only scripts with bounded planning"
     },
     {
       "id": "F-SQL-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Execute prepared hot-path reads against a single view"
     },
     {
       "id": "F-SQL-03",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Compute bounded aggregate metrics over live components"
     },
     {
       "id": "F-SVC-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Host the embedded backend behind a private local protocol"
     },
     {
       "id": "F-SVC-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Package an isolated service with bounded startup and shutdown"
     },
     {
       "id": "F-SVC-03",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Replay the same key and SQL traces through both entry points"
     },
     {
       "id": "F-WS-API",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Stream bounded request and response data over WebSockets"
     }
   ],
@@ -134,6 +134,10 @@
     }
   ],
   "moves": [],
+  "repoAliases": {
+    "Densetsu152637/SparseKV": "Densetsu152637/SparseKV",
+    "local/SparseKV": "Densetsu152637/SparseKV"
+  },
   "revisions": [
     {
       "date": "2026-12-29",
