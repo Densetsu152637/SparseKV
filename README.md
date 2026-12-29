@@ -1,15 +1,22 @@
 # SparseKV
 
-SparseKV is a planned in-memory key/value database for Rust applications, game servers and cloud services. Farwake ECS archetypes will hold the records. SparseKV will provide atomic key operations and prepared SQL scripts for frequent reads and metrics. Farwake ECS will remain SQL-free.
+SparseKV defines a synchronous Rust interface for reading, replacing and deleting binary values by key. Callers can make a write conditional on the current revision and set a time to live for each value.
 
-**Current state** — The [crate](Cargo.toml) contains an [empty library](src/lib.rs) with no dependencies. There is no database API, ECS integration, SQL engine or runnable service yet.
+The [crate](Cargo.toml) provides the public `Kv` trait, request and reply types, and validation helpers. It has no dependencies. The only map implementation lives in the [contract tests](tests/contract.rs). The storage engine, query layer and private service are planned.
 
-The design offers two ways to use the same backend. Rust callers will embed it directly without Docker, a network connection or a required async runtime. A separate Dockerfile will package the backend as a private microservice.
+## Use the contract
 
-## Where to start
+- Read the [conditional update example](src/lib.rs) to see how a caller handles a concurrent change.
+- Check the [key semantics](docs/semantics.md) for expiry, capacity limits and the difference between a conflict and a failed request.
+- Implement `Kv` for an adapter and replay the [shared trace](tests/common/trace.rs) with a controlled clock. The interface requires no network, container or async runtime.
 
-- Read the [roadmap](ROADMAP.md) for the storage design, milestones and decisions reserved for the owner.
-- Follow the [implementation handoff](HANDOFF.md) to start the first Rust contract without an ECS dependency.
-- Inspect the [feature plan](docs/plans/sparsekv/plan.json) and its [acceptance checks](docs/plans/sparsekv/nodes/) for dependencies and progress.
+## Verify an adapter
 
-To inspect the crate from the repository root without building it, run `cargo metadata --locked --offline --no-deps --format-version 1`.
+Run the following checks from the crate root. The first exercises the reference adapter and the second checks the Rust documentation examples. An engine needs its own replay of the trace.
+
+```sh
+cargo test --locked --offline --test contract
+cargo test --locked --offline --doc
+```
+
+See the [roadmap](ROADMAP.md) for storage and query milestones, the [initial handoff](HANDOFF.md) for the starting assumptions and the [feature plan](docs/plans/sparsekv/plan.json) for progress.
