@@ -76,6 +76,8 @@ pub(crate) struct Store<C> {
     world: World,
     pools: Pools,
     catalog: Catalog,
+    #[cfg(test)]
+    projected_rows: std::cell::Cell<usize>,
     index: Index,
     deadlines: BTreeMap<Deadline, BTreeSet<Entity>>,
     usage: Usage,
@@ -100,6 +102,8 @@ impl<C: Fn() -> u64> Store<C> {
             world,
             pools,
             catalog: Catalog::records(),
+            #[cfg(test)]
+            projected_rows: std::cell::Cell::new(0),
             index: Index::new(),
             deadlines: BTreeMap::new(),
             usage: Usage {

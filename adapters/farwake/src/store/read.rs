@@ -43,10 +43,7 @@ impl<C: Fn() -> u64> ReadSource for Store<C> {
                 continue;
             };
             if row.live(now) {
-                let payload = self
-                    .required::<Vec<u8>>(row.entity, self.pools.value)
-                    .map_err(|_| ReadError::Backend)?;
-                batch = stage(batch, projection, &row, payload)?;
+                batch = stage(self, batch, projection, &row)?;
             }
         }
         batch.scratch(0)
@@ -56,11 +53,14 @@ impl<C: Fn() -> u64> ReadSource for Store<C> {
 // Measure only the selected cells. No buffer is copied until the whole row
 // fits alongside earlier rows and the live view.
 fn stage<'a>(
+    store: &Store<impl Fn() -> u64>,
     batch: ReadBatch<'a>,
     projection: &Projection,
     row: &Row,
-    payload: &[u8],
 ) -> Result<ReadBatch<'a>, ReadError> {
+    let payload = store
+        .required::<Vec<u8>>(row.entity, store.pools.value)
+        .map_err(|_| ReadError::Backend)?;
     let mut buffers = 0usize;
     let mut scalars = 0usize;
     // The catalog permits each field once. lookup() already checked that
@@ -80,10 +80,12 @@ fn stage<'a>(
     let batch = batch.check_row(data, buffers)?;
 
     let mut cells = Vec::with_capacity(projection.columns().len());
+    #[cfg(test)]
+    store.projected_rows.set(store.projected_rows.get() + 1);
     for column in projection.columns() {
         cells.push(match column.component {
             ComponentId::KEY => Value::Binary(row.key.to_vec()),
-            ComponentId::PAYLOAD => Value::Binary(payload.to_vec()),
+            ComponentId::PAYLOAD => Value::Binary(payload.clone()),
             ComponentId::REVISION => Value::Revision(row.revision),
             ComponentId::EXPIRES_AT => row
                 .expiry
@@ -96,6 +98,15 @@ fn stage<'a>(
 
 #[cfg(test)]
 impl<C> Store<C> {
+    /// Expected scratch for two bindings, independent of the read path's accounting.
+    pub(crate) const TWO_KEY_SCRATCH_BYTES: usize =
+        2 * size_of::<&[u8]>() + size_of::<u64>() + size_of::<Option<Row>>();
+
+    /// Count row vectors actually allocated by this store since the last observation.
+    pub(crate) fn take_projected_rows(&self) -> usize {
+        self.projected_rows.take()
+    }
+
     /// Substitute an invalid mapping, then return the prior handle for restoration.
     pub(crate) fn swap_index_target(
         &mut self,

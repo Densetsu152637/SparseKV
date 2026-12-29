@@ -202,6 +202,7 @@ fn enforce_budgets() {
     let tight = ReadOptions { limits, ..normal };
     let expected = db.execute(&plan, &bindings, tight).unwrap();
     assert_eq!(expected.rows().len(), 2);
+    assert_eq!(db.source_mut().take_projected_rows(), 2);
     assert_eq!(
         expected.metrics(),
         ReadMetrics {
@@ -220,25 +221,33 @@ fn enforce_budgets() {
             db.execute(&plan, &bindings, options),
             Err(ReadError::Limit(resource))
         );
+        assert_eq!(db.source_mut().take_projected_rows(), 1, "{resource:?}");
     }
     assert_eq!(db.source_mut().inspect().0.cursor(), cursor);
     assert_eq!(db.execute(&plan, &bindings, tight).unwrap(), expected);
     db.release(&plan).unwrap();
 }
 
-fn scratch_bound(
-    db: &mut Reader<Store<impl Fn() -> u64>>,
+fn scratch_bound<C: Fn() -> u64>(
+    db: &mut Reader<Store<C>>,
     plan: &Plan,
     normal: ReadOptions<'_>,
 ) -> usize {
     let misses = [binary(b"m"), binary(b"n")];
     let empty = db.execute(plan, &misses, normal).unwrap();
     assert!(empty.rows().is_empty());
-    let scratch = empty.metrics().peak_owned_bytes;
-    assert!(scratch > 2 * size_of::<&[u8]>());
+    let scratch = Store::<C>::TWO_KEY_SCRATCH_BYTES;
+    assert_eq!(empty.metrics().peak_owned_bytes, scratch);
     let mut limited = normal;
     limited.limits.max_owned_bytes = scratch;
     assert_eq!(db.execute(plan, &misses, limited).unwrap(), empty);
+    // A scratch-only budget rejects the first hit before a cell vector exists.
+    let hits = [binary(KEY), binary(OTHER)];
+    assert_eq!(
+        db.execute(plan, &hits, limited),
+        Err(ReadError::Limit(ReadResource::OwnedBytes))
+    );
+    assert_eq!(db.source_mut().take_projected_rows(), 0);
     limited.limits.max_owned_bytes -= 1;
     assert_eq!(
         db.execute(plan, &misses, limited),
