@@ -2,7 +2,8 @@
 //!
 //! Pass a [`Kv`] implementation into application code. Requests borrow the
 //! caller's buffers for one call. A returned [`Record`] outlives the request
-//! and any later changes to the store. This crate supplies the contract only.
+//! and any later changes to the store. The [`catalog`] module describes typed
+//! read projections independent of the store.
 //!
 //! # Replace a value only if its revision still matches
 //!
@@ -27,7 +28,9 @@
 
 use std::fmt;
 
+pub mod catalog;
 mod contract;
+pub mod sql;
 
 pub use contract::{
     Condition, Deadline, DeleteOutcome, Error, Expiry, Limits, Lookup, PutOutcome, Record,
