@@ -1,0 +1,94 @@
+name: Farwake ECS
+
+"on":
+  pull_request:
+    paths:
+      - ".github/dependabot.yml"
+      - ".github/workflows/farwake.yml"
+      - "adapters/farwake/**"
+      - "scripts/farwake*.py"
+      - "scripts/test_farwake.py"
+      - "Cargo.toml"
+      - "src/**"
+  schedule:
+    - cron: "23 7 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: farwake-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.scan.outputs.digest }}
+    defaults:
+      run:
+        working-directory: candidate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: github.event_name == 'pull_request'
+        with:
+          path: baseline
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Exercise offline release and permission fixtures
+        if: github.event_name == 'pull_request'
+        run: python3 -B scripts/test_farwake.py -v
+      - name: Verify proposed manifest and lock
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/farwake.py verify --base ../baseline
+      - name: Find the first eligible release or report newer previews
+        id: scan
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 -B scripts/farwake.py check
+      - name: Reproduce the first import lock with Cargo
+        if: steps.scan.outputs.digest != ''
+        run: |
+          cp adapters/farwake/Cargo.lock "$RUNNER_TEMP/expected.lock"
+          cargo generate-lockfile --manifest-path adapters/farwake/Cargo.toml
+          cmp "$RUNNER_TEMP/expected.lock" adapters/farwake/Cargo.lock
+      - name: Build the isolated adapter and exercise its public imports
+        if: github.event_name == 'pull_request' || steps.scan.outputs.digest != ''
+        run: |
+          cargo fmt --manifest-path adapters/farwake/Cargo.toml --check
+          cargo test --locked --manifest-path adapters/farwake/Cargo.toml --doc
+
+  propose:
+    needs: check
+    if: >-
+      github.repository == 'Densetsu152637/SparseKV' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      needs.check.outputs.digest != ''
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reconstruct from trusted files and create a draft review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BUILT_DIGEST: ${{ needs.check.outputs.digest }}
+        run: python3 -B scripts/farwake.py propose
