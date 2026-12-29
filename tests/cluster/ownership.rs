@@ -149,11 +149,13 @@ fn concurrent_compare_and_swap_has_one_winner() {
         start.wait();
         cluster.apply(alice, attempt).unwrap()
     };
-    let (a, b) = thread::scope(|scope| {
-        let writer = scope.spawn(|| write(left));
-        (write(right), writer.join().unwrap())
+    let (left_receipt, right_receipt) = thread::scope(|scope| {
+        let left_writer = scope.spawn(|| write(left));
+        let right_receipt = write(right);
+        let left_receipt = left_writer.join().unwrap();
+        (left_receipt, right_receipt)
     });
-    let winner = match (a, b) {
+    let (revision, value) = match (left_receipt, right_receipt) {
         (
             Receipt::Put(PutOutcome::Stored(revision), None),
             Receipt::Put(PutOutcome::Conflict, None),
@@ -167,8 +169,8 @@ fn concurrent_compare_and_swap_has_one_winner() {
     assert_eq!(
         cluster.raw(alice, KEY),
         Ok(ReadReply::Record(Lookup::Found(Record {
-            value: winner.1,
-            revision: winner.0,
+            value,
+            revision,
             expires_at: None,
         })))
     );
