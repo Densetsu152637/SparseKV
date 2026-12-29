@@ -1,32 +1,32 @@
 {
   "acceptance": [
     {
-      "done": false,
+      "done": true,
       "origin": "CLUSTER-API",
       "text": "Pin portable binary and tenant routing vectors. In a fixed sample of at least 16,384 distinct keys, all sixteen shards receive keys and the busiest has at most 1.3 times the mean. From two owners to four, move exactly eight assignments. Only keys in those eight move. Report skew separately."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "CLUSTER-API",
       "text": "Pause an old owner before commit. Move A to B to a new incarnation of A. Stale epochs, wrong tenant, wrong shard and an unavailable authority are refused before reading or changing data. Concurrent compare-and-swap has one winner."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "CLUSTER-API",
       "text": "Freeze and transfer a verified cutoff. Refuse missing or incomplete data and unsafe takeover of an unreachable owner. Preserve revisions, elapsed transfer time and absolute expiry including equality. Reject mismatched clock domains or regressions and old snapshots."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "CLUSTER-API",
       "text": "Bound in-flight and retained state per tenant, per shard and overall. Churn more tenant IDs than the cap. While a hot shard is blocked, barriers prove independent work completes before release. Prove cancellation and capacity recovery. No global hot-path lock."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "CLUSTER-API",
       "text": "Transfer unresolved identities and completed receipts for raw put and delete and both cache modes. Bind operation identity to tenant and request bytes. Lose an acknowledgement after commit, migrate, retry once with no repeated effect, TTL reset or revision change. Refuse changed replay, expired or unprovable history, stale callbacks and unfenced sources. Bound retention. Distinguish ambiguous from definite non-commit. Keep fill and plan handles local."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "CLUSTER-API",
       "text": "Raw, cache and typed keyed reads use the same owner and uncertainty checks. Reject unbounded fan-out. Explain rollout, drain, partition, recovery, rollback and real authority and load evidence still needed."
     }
@@ -42,7 +42,7 @@
   "id": "CLUSTER-API",
   "issues": [],
   "kind": "pr",
-  "notes": "Add a usable standard-library router and scoped authority contract. Use an explicit version, stable virtual shard count, bounded placement, opaque tenant identity derived from authentication, full binary key and non-reused node incarnation. Shards progress independently. Routing is advisory. A backend must rederive placement and validate authority, incarnation and epoch in the same serialization boundary as reads and commits. Compare the full scoped key. New owners preserve revision tokens, absolute expiry, clock floor and pending mutation identities. Reject unavailable authority and unsupported effects. Keep the reference store and authority under tests. No process-local lock, exported handle, public listener or lease precheck can stand in for distributed authority. No promise of automatic high availability or linear speedup.",
+  "notes": "Add a usable standard-library router and scoped authority contract. Use an explicit version, stable virtual shard count, bounded placement, opaque tenant identity derived from authentication, full binary key and non-reused node incarnation. Shards progress independently. Routing is advisory. A backend must rederive placement and validate authority, incarnation and epoch in the same serialization boundary as reads and commits. Compare the full scoped key. New owners preserve revision tokens, absolute expiry, clock floor and pending mutation identities. Reject unavailable authority and unsupported effects. Keep the reference store and authority under tests. No process-local lock, exported handle, public listener or lease precheck can stand in for distributed authority. No promise of automatic high availability or linear speedup.\n5e6f0289e6da01829c803413f49b9e3a4ace7fc0 integrated in release/0.1.0. The core suite passed with 32 cluster cases. The contested compare-and-swap passed 50 more runs. These are contract tests. Production authority and load qualification remain separate.",
   "paths": [
     "docs/clustering.md",
     "src/cluster/admission.rs",
@@ -58,6 +58,7 @@
     "tests/cluster/ownership.rs",
     "tests/cluster/participant.rs",
     "tests/cluster/projection.rs",
+    "tests/cluster/receipts.rs",
     "tests/cluster/replay.rs"
   ],
   "prs": [],
@@ -67,7 +68,7 @@
   "security": true,
   "securityReason": "Tenant key separation and stale ownership at mutation boundaries.",
   "size": "large",
-  "status": "in progress",
+  "status": "done",
   "title": "Route tenant keys to virtual shards and fence stale owners at commit",
   "tree": "CLUSTER-API"
 }

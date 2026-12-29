@@ -1,32 +1,32 @@
 {
   "acceptance": [
     {
-      "done": false,
+      "done": true,
       "origin": "HTTP-API",
       "text": "Real loopback HTTP with a test backend agrees with the public key trace, including binary and empty data, misses, revision conflicts and exact-deadline expiry."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "HTTP-API",
       "text": "Unauthenticated, incompatible, malformed, oversize, expired and over-capacity requests are refused before backend mutation. Echoed errors contain neither credentials nor payloads."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "HTTP-API",
       "text": "An embedded and HTTP consumer exercise both cache modes and a bounded prepared read using the same backend contracts, including source ambiguity and cancellation semantics."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "HTTP-API",
       "text": "Each request is correlated and metered. Limits bound accepted connections, queued work and response bytes. A slow caller cannot stall an independently admitted request. Shutdown stops listeners and reclaims the owned work."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "HTTP-API",
       "text": "The service lock resolves offline and a direct consumer of the root crate acquires none of its service dependencies."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "HTTP-API",
       "text": "A lost acknowledgement never releases an uncertain key as a hit. Reconciliation rejects a late completion, permits independent keys and never repeats an original source write."
     }
@@ -42,7 +42,7 @@
   "id": "HTTP-API",
   "issues": [],
   "kind": "pr",
-  "notes": "Separate opt-in service library with its own locked manifest, depending on the root crate. Implement authenticated, private loopback HTTP over an injected backend using cached networking crates. Reuse a typed versioned wire codec and dispatcher for WebSockets. Define request identifiers, binary-safe values, stable redacted errors and compatibility rules. Support key operations, typed bounded reads and cache mode operations. Write-aside holds and fill tokens are scoped to a caller, bounded and reclaimable. Separate deadline before admission from ambiguous dispatched writes. No production listener starts implicitly. No mock store outside tests. Use the HTTP adapter test backend for the first network tests only. Bound coordinates as well as bytes. Document access, compatibility, admission, origin and failure rules before enabling a listener.\nKeep one public backend port for an optional cluster dispatcher. It must receive trusted caller identity, a checked operation and deadline, a transport request ID and, for repeatable mutations, a distinct optional logical operation ID. Local consumers may omit the latter. Reserve no client authority over tenant or ownership.",
+  "notes": "Separate opt-in service library with its own locked manifest, depending on the root crate. Implement authenticated, private loopback HTTP over an injected backend using cached networking crates. Reuse a typed versioned wire codec and dispatcher for WebSockets. Define request identifiers, binary-safe values, stable redacted errors and compatibility rules. Support key operations, typed bounded reads and cache mode operations. Write-aside holds and fill tokens are scoped to a caller, bounded and reclaimable. Separate deadline before admission from ambiguous dispatched writes. No production listener starts implicitly. No mock store outside tests. Use the HTTP adapter test backend for the first network tests only. Bound coordinates as well as bytes. Document access, compatibility, admission, origin and failure rules before enabling a listener.\nKeep one public backend port for an optional cluster dispatcher. It must receive trusted caller identity, a checked operation and deadline, a transport request ID and, for repeatable mutations, a distinct optional logical operation ID. Local consumers may omit the latter. Reserve no client authority over tenant or ownership.\nd5a1175465792de3db52f2162be9bdb83d8cd795 integrated in release/0.1.0. All 26 loopback tests and the service documentation example passed on 8a3ca202. A separately reviewed atomic method rename followed at f33a9232. Verify the combined service again before release.",
   "paths": [
     "docs/http.md",
     "service/.gitignore",
@@ -62,7 +62,8 @@
     "service/src/protocol/decode.rs",
     "service/src/protocol/encode.rs",
     "service/src/protocol/fault.rs",
-    "service/tests/http.rs"
+    "service/tests/http.rs",
+    "service/tests/http/regressions.rs"
   ],
   "prs": [],
   "repos": [
@@ -71,7 +72,7 @@
   "security": true,
   "securityReason": "Auth, bounded protocol decoding and resource use across a process boundary",
   "size": "large",
-  "status": "in progress",
+  "status": "done",
   "title": "Serve versioned HTTP requests over the embedded contract",
   "tree": "HTTP-API"
 }
