@@ -55,7 +55,8 @@ trailing data, indefinite lengths and unknown kinds or versions fail closed.
 4. Concatenate the payloads in order and decode one v1 response. Require
    the same ID and success code 0. Discard every buffered byte on Abort,
    missing completion, wrong sequence or disconnect. An Abort replaces
-   any partial transfer and has no following Done.
+   any partial transfer and has no following Done. Check its sequence
+   against zero even after a nonzero number of prior chunks.
 
 For example, the following CBOR diagnostic notation shows a get of the
 single-byte key `00` with a 100 ms timeout, followed by a miss. Each line
@@ -121,6 +122,15 @@ changes require a new negotiated version.
   complete response, including time waiting for credits. Chunks do not
   renew either deadline. An inactive connection also expires after one I/O
   timeout. Both defaults are five seconds.
+- If an upload is refused before End, the server frees its slot and bytes
+  immediately. It ignores pipelined continuation chunks for that ID through
+  End or Cancel. After a response timeout, late Next messages likewise
+  produce no more output. Other IDs remain usable. The peer remembers only
+  the four most recent such IDs for up to one I/O timeout, with no payloads.
+  Each allowance covers at most the upload chunk limit or, for Next messages,
+  `ceil(response_bytes / 16384)`. Data at sequence zero cannot restart an
+  ID. Stop sending as soon as a terminal arrives. Further frames beyond
+  these allowances are session errors.
 - An invalid upload sequence aborts that upload. Invalid outer framing,
   reusing a running or completed ID, or requesting a skipped reply sequence
   ends the session. A best-effort Abort with ID zero reports a session error.
@@ -132,7 +142,10 @@ Cancel discards one upload, signals cancellation of one dispatcher call or
 abandons one retained response. Previously granted chunks can already be
 in transit. A terminal that crosses Cancel in flight remains authoritative.
 A late Cancel produces no second terminal. Disconnect drops all transport
-state. A synchronous worker keeps its dispatcher permit until it returns.
+state. For a valid WebSocket Close the server signals cancellation first,
+then flushes the matching Close reply within the I/O timeout. An abrupt
+disconnect can preclude that reply. A synchronous worker keeps its
+dispatcher permit until it returns.
 
 A cancelled upload or read reports 8. An expired upload, operation before
 dispatch or read reports 5. For a state-changing call handed to the dispatcher,
@@ -156,10 +169,12 @@ The [contract tests](../service/tests/websocket.rs) use the shared key trace,
 both cache modes and bounded prepared reads. The [input tests](../service/tests/websocket/failures.rs)
 cover denial, byte limits and malformed input. The [lifecycle tests](../service/tests/websocket/lifecycle.rs)
 hold source calls open across cancellation, timeout, disconnect and shutdown.
+They also verify that recovery on a fresh connection refuses a missing or
+different logical mutation ID and accepts the original one.
 
 The [codec](../service/src/stream.rs), [handshake](../service/src/ws.rs),
 [session](../service/src/ws/peer.rs) and client were checked statically at
-`e0373c70cfc94e4c522fb0fc9b2c312fe2b4177a` on 2026-12-29.
+`590dedf3896cc88ed0efaf486d8369757981bb32` on 2026-12-29.
 To check runtime behavior from the repository root with dependencies cached,
 run the following commands. Their results for this revision are unverified.
 
