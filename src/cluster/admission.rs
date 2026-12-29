@@ -31,7 +31,7 @@ pub struct Admission {
 
 fn reserve(counter: &AtomicUsize, limit: usize) -> Result<(), Fault> {
     counter
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
             (used < limit).then(|| used + 1)
         })
         .map(|_| ())
