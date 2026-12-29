@@ -82,7 +82,7 @@ impl Local {
         // identity can be truncated into a previously issued plan namespace.
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let instance = NEXT
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
                 next.checked_add(1)
             })
             .map_err(|_| Fault::Exhausted)?;
