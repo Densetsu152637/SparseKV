@@ -259,10 +259,16 @@ async fn reject_fanout_before_any_owner_read_and_emit_no_partial_rows() {
     let host = Host::start().await;
     let mut client = Client::open(&host.server).await;
     let script = format!("{SELECT}; {SELECT}");
-    for op in [prepare(&script), prepare("SELECT payload FROM records")] {
+    for op in [
+        prepare(&script),
+        prepare("SELECT payload FROM records"),
+        // One binding passes the front-end count. The parser must reject '*'.
+        prepare("SELECT * FROM records WHERE key = ?"),
+    ] {
         client.expect(&op, 24).await;
         Envelope::read(7, &op).http(&host, 'a', 24).await;
     }
+    assert_eq!(host.farm.resolved.calls.load(SeqCst), 0);
     let plan = client.expect(&prepare(SELECT), 0).await;
     assert_ne!(
         host.farm.index(tenant(1), KEY),

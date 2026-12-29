@@ -14,7 +14,10 @@ use sparsekv_service::{
     Limits,
     protocol::{self, Fault, Reply},
 };
-use std::{sync::atomic::Ordering::SeqCst, time::Instant};
+use std::{
+    sync::atomic::Ordering::SeqCst,
+    time::{Duration, Instant},
+};
 use tokio::{task::yield_now, time::timeout};
 
 fn key_for(farm: &Farm, tenant: Tenant, shard: u16) -> [u8; 2] {
@@ -187,6 +190,62 @@ async fn identity_churn_distributes_requests_without_retaining_idle_tenant_count
 }
 
 #[tokio::test]
+async fn saturated_tenant_cannot_prepare_or_release_before_dispatch() {
+    let host = Host::start().await;
+    let prepare = Envelope::read(1, &prepare(SELECT));
+    let plan = prepare.http(&host, 'a', 0).await;
+    let mut client = Client::open(&host.server).await;
+    let hot = host.farm.reserve(tenant(1), put(Mode::Raw));
+    let (arrival, resume) = host.farm.participant.arm();
+    Envelope::write(1, hot).send(&mut client).await;
+    timeout(WAIT, arrival).await.unwrap().unwrap();
+
+    let dispatcher = host.cluster.dispatcher();
+    let before = dispatcher.metrics().dispatched.load(SeqCst);
+    prepare.http(&host, 'b', 6).await;
+    Envelope::read(2, &release(&plan)).http(&host, 'a', 6).await;
+    assert_eq!(dispatcher.metrics().dispatched.load(SeqCst), before);
+
+    let other = prepare.http(&host, 'c', 0).await;
+    Envelope::read(3, &release(&other))
+        .http(&host, 'c', 0)
+        .await;
+    assert_eq!(dispatcher.metrics().dispatched.load(SeqCst), before + 2);
+    resume.send(()).unwrap();
+    assert_eq!(client.receive(1, 1).await.0, 0);
+
+    // The refused release could not retire the caller's lease.
+    assert_ne!(client.expect(&execute(&plan, &[KEY]), 0).await, [0x80]);
+    client.expect(&release(&plan), 0).await;
+    host.close().await;
+}
+
+#[tokio::test]
+async fn expired_oldest_script_frees_both_global_and_tenant_capacity() {
+    let lease = Duration::from_nanos(1);
+    let host = Host::with_plans(Limits::default(), lease, 1, 1).await;
+    let op = Envelope::read(1, &prepare(SELECT));
+    let first = op.http(&host, 'a', 0).await;
+    // Installation precedes receipt. Wait for a strictly later monotonic
+    // tick so even a coarse clock has crossed the exclusive lease deadline.
+    let received = Instant::now();
+    timeout(WAIT, async {
+        while received.elapsed() < lease {
+            yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    // No release or intervening lookup can have removed the sole entry.
+    let next = op.http(&host, 'a', 0).await;
+    assert_ne!(first, next);
+    Envelope::read(2, &execute(&first, &[KEY]))
+        .http(&host, 'a', 21)
+        .await;
+    host.close().await;
+}
+
+#[tokio::test]
 async fn scripts_are_bounded_by_tenant_and_shutdown_closes_the_shared_dispatcher() {
     let host = Host::start().await;
     let mut client = Client::open(&host.server).await;
@@ -194,8 +253,15 @@ async fn scripts_are_bounded_by_tenant_and_shutdown_closes_the_shared_dispatcher
     let first = client.expect(&op, 0).await;
     let second = client.expect(&op, 0).await;
     Envelope::read(7, &op).http(&host, 'b', 6).await;
-    Envelope::read(7, &op).http(&host, 'c', 0).await;
+    let other = Envelope::read(8, &op).http(&host, 'c', 0).await;
+    // A, A, C fill all three slots. C still has one tenant slot free.
+    Envelope::read(9, &op).http(&host, 'c', 6).await;
     client.expect(&release(&first), 0).await;
+    let retried = Envelope::read(10, &op).http(&host, 'c', 0).await;
+    assert_ne!(retried, other);
+    Envelope::read(11, &release(&other))
+        .http(&host, 'c', 0)
+        .await;
     let renewed = client.expect(&op, 0).await;
     assert_ne!(renewed, first);
     assert_ne!(renewed, second);

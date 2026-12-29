@@ -42,13 +42,22 @@ impl Host {
     }
 
     pub async fn with_limits(limits: Limits) -> Self {
+        Self::with_plans(limits, Duration::from_secs(30), 3, 2).await
+    }
+
+    pub async fn with_plans(
+        limits: Limits,
+        lease: Duration,
+        plan_slots: usize,
+        plans_per_tenant: usize,
+    ) -> Self {
         let farm = Arc::new(Farm::new());
         let options = ClusterOptions {
             router: farm.router,
             instance: NonZeroU64::MIN,
-            lease: Duration::from_secs(30),
-            plan_slots: 4,
-            plans_per_tenant: 2,
+            lease,
+            plan_slots,
+            plans_per_tenant,
             capacity: Capacity {
                 per_tenant: 1,
                 per_shard: 1,
