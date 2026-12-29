@@ -38,6 +38,12 @@
       "title": "Track published Farwake ECS versions with Cargo and Dependabot"
     },
     {
+      "id": "F-ECS-READ",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Read keyed SQL projections from actual ECS rows"
+    },
+    {
       "id": "F-ECS-STAGE",
       "pinned": false,
       "repo": "Densetsu152637/SparseKV",
@@ -418,6 +424,12 @@
       "note": "replaced ECS-01 check 5",
       "op": "replace-check",
       "rev": 34
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-ECS-READ with ECS-READ",
+      "op": "forest-add",
+      "rev": 35
     }
   ],
   "schema": 3,

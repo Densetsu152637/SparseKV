@@ -21,6 +21,7 @@
   "depends": [
     "CLUSTER-SERVICE",
     "ECS-IMPORT",
+    "ECS-READ",
     "WS-API"
   ],
   "forest": "F-TRAIN-01",
