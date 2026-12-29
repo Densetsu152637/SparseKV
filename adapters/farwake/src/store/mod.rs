@@ -308,13 +308,10 @@ impl<C: Fn() -> u64> Store<C> {
         self.index.insert(key, entity);
         Ok(entity)
     }
-
-    /// Read-only inspection for the candidate and released consumer witnesses.
-    #[cfg(test)]
-    pub(crate) fn inspect(&self) -> (&World, Pools, &Index) {
-        (&self.world, self.pools, &self.index)
-    }
 }
+
+#[cfg(test)]
+mod tests;
 
 impl<C: Fn() -> u64> Kv for Store<C> {
     fn limits(&self) -> Limits {
