@@ -55,11 +55,11 @@ impl Admission {
     /// Acquire before queuing or dispatch. Use the trusted tenant and rederived
     /// shard. A full budget rejects without queuing or retaining a tenant slot.
     pub fn acquire(&self, tenant: Tenant, shard: u16) -> Result<Permit<'_>, Fault> {
-        self.reserve_slot(tenant, shard)?;
+        self.reserve_slot(tenant, Some(shard))?;
         Ok(Permit {
             gate: Gate::Borrowed(self),
             tenant,
-            shard,
+            shard: Some(shard),
         })
     }
 
@@ -71,28 +71,43 @@ impl Admission {
         tenant: Tenant,
         shard: u16,
     ) -> Result<Permit<'static>, Fault> {
-        self.reserve_slot(tenant, shard)?;
+        self.reserve_slot(tenant, Some(shard))?;
         Ok(Permit {
             gate: Gate::Shared(self),
             tenant,
-            shard,
+            shard: Some(shard),
         })
     }
 
-    fn reserve_slot(&self, tenant: Tenant, shard: u16) -> Result<(), Fault> {
-        let shard = self
-            .shards
-            .get(usize::from(shard))
-            .ok_or(Fault::Placement)?;
+    /// Charge only total and tenant budgets for metadata work with no data
+    /// access, such as leasing a script before its key is known. Returns
+    /// Capacity on saturation. A later keyed read needs its own shard permit.
+    pub fn acquire_metadata(self: Arc<Self>, tenant: Tenant) -> Result<Permit<'static>, Fault> {
+        self.reserve_slot(tenant, None)?;
+        Ok(Permit {
+            gate: Gate::Shared(self),
+            tenant,
+            shard: None,
+        })
+    }
+
+    fn reserve_slot(&self, tenant: Tenant, shard: Option<u16>) -> Result<(), Fault> {
+        let shard = shard
+            .map(|index| self.shards.get(usize::from(index)).ok_or(Fault::Placement))
+            .transpose()?;
         let stripe = &self.tenants[self.hash.hash_one(tenant) as usize % STRIPES];
         let mut tenants = stripe.lock().map_err(|_| Fault::Unavailable)?;
         let count = tenants.get(&tenant).copied().unwrap_or(0);
         if count >= self.limits.per_tenant {
             return Err(Fault::Capacity);
         }
-        reserve(shard, self.limits.per_shard)?;
+        if let Some(counter) = shard {
+            reserve(counter, self.limits.per_shard)?;
+        }
         if let Err(error) = reserve(&self.total, self.limits.total) {
-            shard.fetch_sub(1, Ordering::Relaxed);
+            if let Some(counter) = shard {
+                counter.fetch_sub(1, Ordering::Relaxed);
+            }
             return Err(error);
         }
         tenants.insert(tenant, count + 1);
@@ -113,13 +128,13 @@ impl Admission {
     }
 }
 
-/// Dropping a permit after completion or cancellation returns all three slots.
+/// Dropping a permit after completion or cancellation returns every charged slot.
 /// A transport disconnect must leave it with work that is still executing.
 #[must_use]
 pub struct Permit<'a> {
     gate: Gate<'a>,
     tenant: Tenant,
-    shard: u16,
+    shard: Option<u16>,
 }
 
 enum Gate<'a> {
@@ -141,7 +156,9 @@ impl Drop for Permit<'_> {
                 tenants.remove(&self.tenant);
             }
         }
-        gate.shards[usize::from(self.shard)].fetch_sub(1, Ordering::Relaxed);
+        if let Some(index) = self.shard {
+            gate.shards[usize::from(index)].fetch_sub(1, Ordering::Relaxed);
+        }
         gate.total.fetch_sub(1, Ordering::Relaxed);
     }
 }

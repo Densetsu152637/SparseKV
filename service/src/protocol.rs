@@ -89,6 +89,16 @@ impl Operation {
     }
 }
 
+/// A fenced source operation names the coordinator of the authoritative write.
+/// Only the cluster backend supports these operations.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceMode {
+    /// The application coordinates the fenced source and invalidation.
+    Aside,
+    /// The injected adapter coordinates the source and cache publication.
+    Through,
+}
+
 /// A cache operation. Source outcomes come from trusted application callers.
 pub enum CacheOp {
     /// Probe without requesting a fill.
@@ -117,6 +127,10 @@ pub enum CacheOp {
     DeleteThrough(Vec<u8>),
     /// Remove a cached copy.
     Invalidate(Vec<u8>),
+    /// Apply a reserved source put with its exact condition and expiry.
+    FencedPut(SourceMode, Vec<u8>, Vec<u8>, Condition, Expiry),
+    /// Apply a reserved source delete with its exact condition.
+    FencedDelete(SourceMode, Vec<u8>, Condition),
 }
 
 /// How to publish a settled source result.

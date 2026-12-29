@@ -1,5 +1,7 @@
 //! Keep each opcode beside its exact arity. Declared counts never size allocations.
-use super::{CacheOp, Failure, Fault, Handle, Operation, Publication, Request, VERSION};
+use super::{
+    CacheOp, Failure, Fault, Handle, Operation, Publication, Request, SourceMode, VERSION,
+};
 use crate::Limits;
 use minicbor::{Decoder, data::Type};
 use sparsekv::{Condition, Deadline, Expiry, Revision, catalog::Value};
@@ -88,8 +90,30 @@ impl Parser<'_, '_> {
             (5, 3) => Operation::Execute(self.handle()?, self.bindings()?),
             (6, 2) => Operation::Release(self.handle()?),
             (10..=22, _) => Operation::Cache(self.cache(code, n)?),
+            (23, 5) => self.source_put(SourceMode::Aside)?,
+            (24, 3) => self.source_delete(SourceMode::Aside)?,
+            (25, 5) => self.source_put(SourceMode::Through)?,
+            (26, 3) => self.source_delete(SourceMode::Through)?,
             _ => return Err(Fault::Malformed),
         })
+    }
+
+    fn source_put(&mut self, mode: SourceMode) -> Result<Operation, Fault> {
+        Ok(Operation::Cache(CacheOp::FencedPut(
+            mode,
+            self.key()?,
+            self.value()?,
+            self.condition()?,
+            self.expiry()?,
+        )))
+    }
+
+    fn source_delete(&mut self, mode: SourceMode) -> Result<Operation, Fault> {
+        Ok(Operation::Cache(CacheOp::FencedDelete(
+            mode,
+            self.key()?,
+            self.condition()?,
+        )))
     }
 
     fn cache(&mut self, code: u8, n: u64) -> Result<CacheOp, Fault> {

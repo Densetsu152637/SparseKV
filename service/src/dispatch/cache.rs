@@ -74,6 +74,7 @@ impl<C: Kv> Cached<C> {
             CacheOp::Reconcile(key, id, value) => self.reconcile(caller, &key, id, value),
             CacheOp::Invalidate(key) => self.invalidate(owner, key),
             CacheOp::PutThrough(..) | CacheOp::DeleteThrough(_) => Err(Fault::Malformed),
+            CacheOp::FencedPut(..) | CacheOp::FencedDelete(..) => Err(Fault::Unsupported),
         }
     }
 

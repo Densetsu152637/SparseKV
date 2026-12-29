@@ -86,6 +86,23 @@ fn borrowed_and_detached_work_share_all_counters_and_release_on_drop() {
 }
 
 #[test]
+fn metadata_shares_tenant_and_total_limits_without_charging_a_data_shard() {
+    let gate = Arc::new(Admission::new(router(1), capacity(1, 1, 2)));
+    let metadata = gate.clone().acquire_metadata(tenant(1)).unwrap();
+    assert_eq!(gate.acquire(tenant(1), 0).err(), Some(Fault::Capacity));
+    let data = gate.acquire(tenant(2), 0).unwrap();
+    assert_eq!(
+        gate.clone().acquire_metadata(tenant(3)).err(),
+        Some(Fault::Capacity)
+    );
+    drop(metadata);
+    let next = gate.clone().acquire_metadata(tenant(3)).unwrap();
+    drop((next, data));
+    assert_eq!(gate.in_flight(), 0);
+    assert_eq!(gate.tracked_tenants(), Ok(0));
+}
+
+#[test]
 fn cold_shard_commits_before_we_release_the_blocked_hot_participant() {
     let cluster = Cluster::bounded(2, capacity(2, 1, 2), capacity(8, 8, 16));
     let alice = tenant(1);
