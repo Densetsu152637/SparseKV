@@ -19,6 +19,11 @@
       "done": false,
       "origin": "KV-01",
       "text": "The locked dependency graph contains only SparseKV."
+    },
+    {
+      "done": false,
+      "origin": "KV-01",
+      "text": "A downstream adapter implements the public synchronous key interface and reuses the frozen trace with borrowed requests and owned replies. No storage implementation is required by the library."
     }
   ],
   "aliases": [],
@@ -45,7 +50,7 @@
   "security": false,
   "securityReason": "",
   "size": "few-medium",
-  "status": "pending",
+  "status": "in progress",
   "title": "Define key operations and a deterministic reference trace",
   "tree": "KV-01"
 }

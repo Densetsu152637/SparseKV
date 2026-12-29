@@ -2,6 +2,12 @@
   "forestBase": 1,
   "forests": [
     {
+      "id": "F-CACHE-API",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Coordinate write-aside and write-through with a caller-supplied source"
+    },
+    {
       "id": "F-ECS-01",
       "pinned": false,
       "repo": "local/SparseKV",
@@ -12,6 +18,12 @@
       "pinned": false,
       "repo": "local/SparseKV",
       "title": "Verify optional indexes and regrouping across ECS runtimes"
+    },
+    {
+      "id": "F-HTTP-API",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Serve versioned HTTP requests over the embedded contract"
     },
     {
       "id": "F-KV-01",
@@ -36,6 +48,12 @@
       "pinned": false,
       "repo": "local/SparseKV",
       "title": "Measure prepared lookups and metrics under bounded load"
+    },
+    {
+      "id": "F-READ-API",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Publish typed prepared read and resource contracts for embedded consumers"
     },
     {
       "id": "F-RUST-01",
@@ -84,6 +102,12 @@
       "pinned": false,
       "repo": "local/SparseKV",
       "title": "Replay the same key and SQL traces through both entry points"
+    },
+    {
+      "id": "F-WS-API",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Stream bounded request and response data over WebSockets"
     }
   ],
   "gates": [],
@@ -210,6 +234,30 @@
       "note": "replaced SVC-03 check 10",
       "op": "replace-check",
       "rev": 13
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-CACHE-API with CACHE-API",
+      "op": "forest-add",
+      "rev": 14
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-READ-API with READ-API",
+      "op": "forest-add",
+      "rev": 15
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-HTTP-API with HTTP-API",
+      "op": "forest-add",
+      "rev": 16
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-WS-API with WS-API",
+      "op": "forest-add",
+      "rev": 17
     }
   ],
   "schema": 3,

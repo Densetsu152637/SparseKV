@@ -41,14 +41,14 @@
   "id": "SVC-02",
   "issues": [],
   "kind": "pr",
-  "notes": "Build the dedicated binary from the locked workspace in a multi-stage Dockerfile. Keep the base library usable without a container. Run on an isolated network, with any host publishing explicitly restricted to loopback. Supply credentials at runtime. Exercise startup failure, liveness, readiness, overload and shutdown with an in-flight request. Inspect process exit and listener cleanup.",
+  "notes": "Build the dedicated binary from the locked service manifest in a multi-stage Dockerfile. Keep the base library usable without a container. Run on an isolated network, with any host publishing explicitly restricted to loopback. Supply credentials at runtime. Exercise startup failure, liveness, readiness, overload and shutdown with an in-flight request. Inspect process exit and listener cleanup. Build from service/Cargo.lock and the service manifest. The root library remains dependency-free until the ECS dependency is approved.",
   "paths": [
     ".dockerignore",
     "Dockerfile",
     "docs/service.md",
-    "src/bin/sparsekv/lifecycle.rs",
-    "src/bin/sparsekv/main.rs",
-    "tests/service_lifecycle.rs"
+    "service/src/lifecycle.rs",
+    "service/src/main.rs",
+    "service/tests/service_lifecycle.rs"
   ],
   "prs": [],
   "repos": [

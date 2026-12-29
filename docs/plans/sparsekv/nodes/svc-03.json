@@ -59,6 +59,16 @@
       "done": false,
       "origin": "SVC-03",
       "text": "Two authenticated sessions together cannot retain more plans than the configured instance cap even when each has session capacity."
+    },
+    {
+      "done": false,
+      "origin": "SVC-03",
+      "text": "The same write-aside and write-through cases run through the embedded library, HTTP and WebSocket interfaces, including the ambiguous outcome and authenticated reconciliation path."
+    },
+    {
+      "done": false,
+      "origin": "SVC-03",
+      "text": "A rejected remote prepare at the byte or count limit leaves an already admitted session plan executable. Local plan eviction cannot displace a remote handle."
     }
   ],
   "aliases": [],
@@ -72,13 +82,13 @@
   "id": "SVC-03",
   "issues": [],
   "kind": "pr",
-  "notes": "Expose bounded prepare, bind, execute and release operations on the private protocol. Test per-session and instance-wide limits separately with the other limit held high. Observe high-water usage under repeated valid prepares and verify that rejection leaves existing handles valid. Bind handles to the authenticated session and instance lifetime. Compare controlled expiry and cancellation using synthetic data and exact error codes on the actual image and library from the same revision.",
+  "notes": "Expose bounded prepare, bind, execute and release operations on the private protocol. Test per-session and instance-wide limits separately with the other limit held high. Observe high-water usage under repeated valid prepares and verify that rejection leaves existing handles valid. Bind handles to the authenticated session and instance lifetime. Compare controlled expiry and cancellation using synthetic data and exact error codes on the actual image and library from the same revision. Run the shared trace against both HTTP and WebSocket adapters on the actual image. Preserve independent remote rejection limits even when a local prepared-plan cache can evict.",
   "paths": [
     "docs/embedding.md",
     "docs/service.md",
-    "src/bin/sparsekv/protocol.rs",
-    "tests/common/parity.rs",
-    "tests/parity.rs"
+    "service/src/protocol.rs",
+    "service/tests/common/parity.rs",
+    "service/tests/parity.rs"
   ],
   "prs": [],
   "repos": [
