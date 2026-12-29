@@ -109,11 +109,12 @@ result.
 
 | Protocol code | Interpretation |
 | --- | --- |
+| 1 | Malformed envelope, including a mutation ID with the wrong type or length, or an all-zero ID |
 | 6 | Capacity exhausted before further work |
-| 7 | Outcome unknown, including an ambiguous attempt or an unavailable write endpoint after dispatch |
-| 10 | Unavailable route, stale owner, frozen shard or failed agreement check |
+| 7 | Outcome unknown. The write attempt is ambiguous or `Authority::apply` returned `Unavailable` after dispatch |
+| 10 | Placement resolution or a read returned `Unavailable`, or the owner is stale or the shard frozen |
 | 20 | Unresolved effect blocks a read |
-| 21 | Stale handle, missing or invalid logical ID, changed request or unprovable history |
+| 21 | Stale handle, missing required ID, nonzero ID with invalid reserved bits or zero serial, changed request or unprovable history |
 | 22 | The participant proved final non-commit |
 | 24, 25, 27 | Unsupported operation or script, invalid binding, or exhausted read budget |
 
@@ -178,5 +179,5 @@ tail latency, memory, rejection rates and recovery time with the actual
 durability and network settings.
 
 The implementation and test sources were checked statically at
-`df287a9b8bb9562e2edd00e8f2c1051579df32aa` on 2026-12-29. Runtime
+`33e4f1291284d5b7f46d8701690f0dba838363ac` on 2026-12-29. Runtime
 validation of this candidate is pending.
