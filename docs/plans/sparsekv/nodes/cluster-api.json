@@ -3,7 +3,7 @@
     {
       "done": false,
       "origin": "CLUSTER-API",
-      "text": "Pin portable binary and tenant routing vectors. Moving from two owners to four over sixteen shards changes exactly the eight selected assignments and no other key placement. Show distribution on a deterministic large sample, including a skewed workload."
+      "text": "Pin portable binary and tenant routing vectors. In a fixed sample of at least 16,384 distinct keys, all sixteen shards receive keys and the busiest has at most 1.3 times the mean. From two owners to four, move exactly eight assignments. Only keys in those eight move. Report skew separately."
     },
     {
       "done": false,
@@ -13,17 +13,17 @@
     {
       "done": false,
       "origin": "CLUSTER-API",
-      "text": "Freeze before moving a verified cutoff. Reject stale, missing or incomplete transfer evidence. Preserve exact revision tokens and absolute expiry across a nondecreasing clock, including equality. An old snapshot cannot restore write authority."
+      "text": "Freeze and transfer a verified cutoff. Refuse missing or incomplete data and unsafe takeover of an unreachable owner. Preserve revisions, elapsed transfer time and absolute expiry including equality. Reject mismatched clock domains or regressions and old snapshots."
     },
     {
       "done": false,
       "origin": "CLUSTER-API",
-      "text": "A bounded per-tenant and per-shard admission test proves a saturated shard leaves an independent admitted task free to complete. Check simultaneous work with barriers, cancellation and release. No global hot-path lock or unbounded queues."
+      "text": "Bound in-flight and retained state per tenant, per shard and overall. Churn more tenant IDs than the cap. While a hot shard is blocked, barriers prove independent work completes before release. Prove cancellation and capacity recovery. No global hot-path lock."
     },
     {
       "done": false,
       "origin": "CLUSTER-API",
-      "text": "Carry stable operation and payload identity through write-aside and write-through. Transfer unresolved operations and reject changed replay or late completion. No source write repeats on lost acknowledgement. Unsupported source fencing refuses safely. Fill tokens and plan handles remain local."
+      "text": "Transfer unresolved identities and completed receipts for raw put and delete and both cache modes. Bind operation identity to tenant and request bytes. Lose an acknowledgement after commit, migrate, retry once with no repeated effect, TTL reset or revision change. Refuse changed replay, expired or unprovable history, stale callbacks and unfenced sources. Bound retention. Distinguish ambiguous from definite non-commit. Keep fill and plan handles local."
     },
     {
       "done": false,

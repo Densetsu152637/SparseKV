@@ -8,12 +8,12 @@
     {
       "done": false,
       "origin": "CLUSTER-SERVICE",
-      "text": "A stale owner mid-request and failover with a lost response cannot duplicate an external side effect or serve an unresolved key. Reusing a logical mutation ID with altered bytes fails. A fresh transport ID does not grant new authority."
+      "text": "Exercise stale owners during dispatch and lost acknowledgements before and after commit. Raw and external effects, revisions and expiry remain single on handoff. Transport retries preserve logical IDs, refuse changed bytes and expired receipts, and never serve unresolved keys or mislabel ambiguity as a definite refusal."
     },
     {
       "done": false,
       "origin": "CLUSTER-SERVICE",
-      "text": "A saturated or stalled shard does not block another tenant on an independent shard. A disconnected stream releases transport capacity while its unresolved source effect stays fenced. Cross-shard plans fail without partial rows."
+      "text": "Hold one hot shard saturated and prove progress for an independent tenant before release. Churn identities beyond bounded admission. A disconnected stream releases transport capacity but an unresolved source stays fenced. Reject cross-shard plans with no partial rows."
     },
     {
       "done": false,
