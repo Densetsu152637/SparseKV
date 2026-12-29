@@ -139,7 +139,7 @@ impl<S: ReadSource> Reader<S> {
         slots.resize_with(capacity, || None);
         free.extend((0..capacity).rev());
         let instance = NEXT_INSTANCE
-            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .map_err(|_| ReadError::Backend)?;
         Ok(Self {
             source,
