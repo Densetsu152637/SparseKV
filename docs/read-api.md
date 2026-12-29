@@ -1,6 +1,6 @@
 # Prepared reads
 
-Use `sparsekv::sql::PreparedRead` to share one synchronous, read-only interface between embedded callers and service adapters. Supply your own backend. The crate defines the contract and validation helpers. The [consumer fixture](../tests/read_api.rs) recognizes two fixed examples for testing. The crate ships no parser, execution engine or network runtime.
+Use `sparsekv::sql::PreparedRead` to share one synchronous, read-only interface between embedded callers and service adapters. Supply a storage backend through the [keyed SQL reader](sql.md) or implement the contract directly. The [contract fixture](../tests/read_api.rs) recognizes two fixed examples for testing. The [SQL tests](../tests/prepare.rs) exercise the parser and cache with a separate source fixture.
 
 ## Look up a binary key
 
@@ -8,7 +8,7 @@ The [Rust example](../src/sql/mod.rs) accepts an ordinary `&mut impl PreparedRea
 
 1. Supply `ReadOptions` with explicit [limits](../src/sql/api.rs), an absolute monotonic `Instant` deadline and a borrowed `AtomicBool` initially set to false. Reusing the same options for preparation and execution shares the time cutoff. Each call starts fresh resource counters.
 2. Prepare the complete script. Resolve the relation, the required binary predicate column and the requested projection against the [catalog](catalog.md). Check the component, type and nullability of every selected field against what the backend can actually read. Reject unsupported bindings and scripts containing writes before replacing a live handle.
-3. Execute the plan with a separate binding slice. A keyed read requires exactly one nonempty binary value. Preserve arbitrary bytes, including embedded zeros. Missing, extra, null, empty and mistyped bindings produce `InvalidBinding`. An oversize key produces `Limit(BindingBytes)`. Check any tighter store limit before reading data.
+3. Execute the plan with a separate binding slice. Each keyed lookup requires exactly one nonempty binary value. A multi-statement SQL script takes one key per statement in order. Preserve arbitrary bytes, including embedded zeros. Missing, extra, null, empty and mistyped bindings produce `InvalidBinding`. Exceeding the combined key byte limit produces `Limit(BindingBytes)`. Check any tighter store limit before reading data.
 4. Pair `plan.projection().columns()` with each row in `result.rows()`. A missing or expired key yields no row. A present empty payload yields `Value::Binary(vec![])`. Preserve every bit of `Value::Revision`. Selecting `expires_at` yields either an absolute store-clock `Value::Deadline` or `Value::Null(LogicalType::Deadline)`. A backend error yields no result.
 5. Reuse the plan with new bindings while it remains valid. Call `release` even if execution failed. An owned result stays valid after release. Use `into_rows()` to take its cells without another copy.
 

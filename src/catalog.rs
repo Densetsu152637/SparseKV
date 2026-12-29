@@ -279,14 +279,28 @@ impl Catalog {
     /// Resolve a nonempty selection of distinct declared names in caller order.
     /// An invalid, unknown or duplicate name rejects the entire selection.
     pub fn projection(&self, names: &[&str]) -> Result<Projection, CatalogError> {
+        let mut seen = BTreeSet::new();
+        self.resolve_projection(names, |_, index| !seen.insert(index))
+    }
+
+    // A bounded caller can check the already charged positions directly and
+    // avoid allocating a second collection while resolving the projection.
+    pub(crate) fn bounded_projection(&self, names: &[&str]) -> Result<Projection, CatalogError> {
+        self.resolve_projection(names, |positions, index| positions.contains(&index))
+    }
+
+    fn resolve_projection(
+        &self,
+        names: &[&str],
+        mut duplicate: impl FnMut(&[usize], usize) -> bool,
+    ) -> Result<Projection, CatalogError> {
         if names.is_empty() {
             return Err(CatalogError::EmptyProjection);
         }
-        let mut seen = BTreeSet::new();
         let mut positions = Vec::with_capacity(names.len().min(self.columns().len()));
         for name in names {
             let position = self.position(name)?;
-            if !seen.insert(position) {
+            if duplicate(&positions, position) {
                 return Err(CatalogError::DuplicateName);
             }
             positions.push(position);

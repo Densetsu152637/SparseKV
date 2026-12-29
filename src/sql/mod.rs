@@ -1,6 +1,7 @@
 //! Prepare a read once, then supply a fresh key for each execution.
 //!
-//! The backend implements [`PreparedRead`]. It resolves identifiers with the
+//! Wrap a [`ReadSource`] in a [`Reader`] for bounded keyed SELECTs, or supply
+//! another [`PreparedRead`] implementation. It resolves identifiers with the
 //! [catalog](crate::catalog) and returns an owned plan. A caller can release
 //! that plan even after cancellation or a schema change.
 //!
@@ -27,9 +28,12 @@
 
 mod api;
 mod budget;
+mod parser;
+mod prepare;
 
 pub use api::{
     PlanId, PreparedRead, ReadError, ReadLimits, ReadMetrics, ReadOptions, ReadPlan, ReadResource,
     ReadResult,
 };
 pub use budget::ReadBatch;
+pub use prepare::{CacheUsage, Plan, ReadSource, Reader};
