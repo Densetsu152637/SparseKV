@@ -1,0 +1,58 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "SQL-02",
+      "text": "Repeated binds of one prepared lookup match direct key reads without a second parse."
+    },
+    {
+      "done": false,
+      "origin": "SQL-02",
+      "text": "A keyed hit or miss inspects at most one ECS record at both dataset sizes, including snapshot work."
+    },
+    {
+      "done": false,
+      "origin": "SQL-02",
+      "text": "Two statements in one script see the same values and expiry cutoff across a concurrent commit."
+    },
+    {
+      "done": false,
+      "origin": "SQL-02",
+      "text": "Exceeding a visit, result-byte or time budget returns a limit error with no partial success."
+    },
+    {
+      "done": false,
+      "origin": "SQL-02",
+      "text": "Cancellation releases the view before a subsequent query acquires its budget."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "SNAP-01",
+    "SQL-01"
+  ],
+  "forest": "F-SQL-02",
+  "group": "Queries",
+  "id": "SQL-02",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Use a keyed projection or bounded scan selected at preparation. Meter the whole script, including snapshot creation and unsuccessful visits. Compare engine counters across two dataset sizes. Use barriers for the writer and a controlled deadline for overrun tests. Keep application writes on the atomic key path.",
+  "paths": [
+    "docs/sql.md",
+    "src/sql/execute.rs",
+    "src/sql/mod.rs",
+    "src/store/snapshot.rs",
+    "tests/sql_hot_path.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Query execution must bound resource use across an entire script.",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Execute prepared hot-path reads against a single view",
+  "tree": "SQL-02"
+}

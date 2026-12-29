@@ -1,0 +1,34 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "ECS-OPT",
+      "text": "The matrix names an available ECS revision with at least two supported execution modes."
+    },
+    {
+      "done": false,
+      "origin": "ECS-OPT",
+      "text": "Upstream examples or tests demonstrate deterministic stage boundaries, opt-in group indexing and storage regrouping on that revision."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [],
+  "group": "Storage",
+  "id": "ECS-OPT",
+  "issues": [],
+  "kind": "input",
+  "notes": "Record evidence supplied by the ECS team. Leave this input open until the optional capabilities can be exercised together. Only the optimization and runtime parity work needs them.",
+  "paths": [
+    "docs/ecs-runtime-matrix.md"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": null,
+  "status": "pending",
+  "title": "Identify upstream support for optional storage features"
+}

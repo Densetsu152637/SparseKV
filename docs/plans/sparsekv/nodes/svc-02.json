@@ -1,0 +1,63 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "SVC-02",
+      "text": "An image inspection and runtime probe confirm a non-root process with a read-only root filesystem and no privileged mounts."
+    },
+    {
+      "done": false,
+      "origin": "SVC-02",
+      "text": "An isolated run enforces declared CPU and memory limits without publishing a public host port."
+    },
+    {
+      "done": false,
+      "origin": "SVC-02",
+      "text": "Readiness succeeds only after an authenticated backend round trip can complete."
+    },
+    {
+      "done": false,
+      "origin": "SVC-02",
+      "text": "Termination clears readiness before refusing new work and finishes or cancels admitted requests within the configured grace period."
+    },
+    {
+      "done": false,
+      "origin": "SVC-02",
+      "text": "After a volatile restart with a fresh credential, the authenticated client observes an empty store."
+    },
+    {
+      "done": false,
+      "origin": "SVC-02",
+      "text": "A credential from the prior instance fails after rotation on restart."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "SVC-01"
+  ],
+  "forest": "F-SVC-02",
+  "group": "Service",
+  "id": "SVC-02",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Build the dedicated binary from the locked workspace in a multi-stage Dockerfile. Keep the base library usable without a container. Run on an isolated network, with any host publishing explicitly restricted to loopback. Supply credentials at runtime. Exercise startup failure, liveness, readiness, overload and shutdown with an in-flight request. Inspect process exit and listener cleanup.",
+  "paths": [
+    ".dockerignore",
+    "Dockerfile",
+    "docs/service.md",
+    "src/bin/sparsekv/lifecycle.rs",
+    "src/bin/sparsekv/main.rs",
+    "tests/service_lifecycle.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Image contents, runtime privileges, published ports and resource limits define service isolation.",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Package an isolated service with bounded startup and shutdown",
+  "tree": "SVC-02"
+}

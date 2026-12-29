@@ -1,0 +1,58 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "SVC-03",
+      "text": "Native and container clients yield identical normalized values, revisions and errors on the shared key trace."
+    },
+    {
+      "done": false,
+      "origin": "SVC-03",
+      "text": "The same prepared read and aggregate traces return identical typed results at fixed logical times."
+    },
+    {
+      "done": false,
+      "origin": "SVC-03",
+      "text": "A prepared handle issued to one session fails in another session or after restart."
+    },
+    {
+      "done": false,
+      "origin": "SVC-03",
+      "text": "The over-budget and unsupported-write fixtures leave both backends in the same unchanged state."
+    },
+    {
+      "done": false,
+      "origin": "SVC-03",
+      "text": "An embedded consumer still builds without service dependencies enabled."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "SQL-03",
+    "SVC-02"
+  ],
+  "forest": "F-SVC-03",
+  "group": "Service",
+  "id": "SVC-03",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Expose bounded prepare, bind and execute operations on the private protocol. Keep plan handles scoped to authenticated sessions and account for retained plans. Compare controlled expiry and cancellation scenarios with synthetic data and exact error codes. Test the actual image and library from the same revision.",
+  "paths": [
+    "docs/embedding.md",
+    "docs/service.md",
+    "src/bin/sparsekv/protocol.rs",
+    "tests/common/parity.rs",
+    "tests/parity.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Remote query handles, request budgets and result disclosure must respect the authenticated session.",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Replay the same key and SQL traces through both entry points",
+  "tree": "SVC-03"
+}

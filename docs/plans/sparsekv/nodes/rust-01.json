@@ -1,0 +1,53 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "RUST-01",
+      "text": "A standalone Rust consumer completes the shared trace without a listening socket, container or caller-supplied async runtime."
+    },
+    {
+      "done": false,
+      "origin": "RUST-01",
+      "text": "Two instances with the same key remain isolated in one process."
+    },
+    {
+      "done": false,
+      "origin": "RUST-01",
+      "text": "After a clean close, new operations return the documented closed result."
+    },
+    {
+      "done": false,
+      "origin": "RUST-01",
+      "text": "Reopening the volatile profile after forced process exit yields an empty database."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "KV-03"
+  ],
+  "forest": "F-RUST-01",
+  "group": "Embedding",
+  "id": "RUST-01",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Expose instance configuration, resource bounds, errors and lifecycle through the public Rust API. Run the example as a process with network disabled. Kill only the test child and verify the documented loss boundary on restart. Keep file recovery and any durable default subject to an owner decision.",
+  "paths": [
+    "README.md",
+    "docs/embedding.md",
+    "examples/embedded.rs",
+    "src/database.rs",
+    "src/lib.rs",
+    "tests/embedded.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Expose an embedded database with an explicit restart policy",
+  "tree": "RUST-01"
+}

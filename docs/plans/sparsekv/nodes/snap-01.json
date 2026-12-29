@@ -1,0 +1,51 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "SNAP-01",
+      "text": "A paused reader observes exactly one committed view while a writer replaces and deletes records."
+    },
+    {
+      "done": false,
+      "origin": "SNAP-01",
+      "text": "Advancing the test clock mid-read leaves expiry visibility fixed at the view's captured time."
+    },
+    {
+      "done": false,
+      "origin": "SNAP-01",
+      "text": "At the configured snapshot limit another read fails without retaining extra state."
+    },
+    {
+      "done": false,
+      "origin": "SNAP-01",
+      "text": "Cancellation and early error both return the retained byte count to its starting value."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "KV-03"
+  ],
+  "forest": "F-SNAP-01",
+  "group": "Storage",
+  "id": "SNAP-01",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Capture the committed revision, catalog identity and expiry time together. Start with a bounded owned projection under a visibility barrier if that fits the verified ECS contract. Meter rows and bytes before materialization. Use deterministic interleavings to test writer progress and reject mixed revisions.",
+  "paths": [
+    "docs/snapshots.md",
+    "src/store/mod.rs",
+    "src/store/snapshot.rs",
+    "tests/snapshot.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Read a bounded consistent view of typed components",
+  "tree": "SNAP-01"
+}

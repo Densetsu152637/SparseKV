@@ -1,0 +1,56 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "A prepared key lookup accepts binary parameters and rejects missing or mistyped bindings before evaluation."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "Only catalog identifiers resolve in the positive and negative field fixtures."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "A script containing a write, schema change or unsupported statement fails preparation as a whole."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "Inputs at the documented byte, statement and nesting limits prepare successfully and each one-over case is rejected."
+    },
+    {
+      "done": false,
+      "origin": "SQL-01",
+      "text": "A catalog version change prevents reuse of a stale prepared plan."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "KV-02"
+  ],
+  "forest": "F-SQL-01",
+  "group": "Queries",
+  "id": "SQL-01",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Define a small read-only SQL grammar inside SparseKV with typed placeholders. Reject unapproved functions and side effects. Use the in-memory catalog fixture for parse and bind tests. Bind values separately from the script source. Bound cache entries and bytes and test eviction. No SQL modules or parser dependencies belong in ECS.",
+  "paths": [
+    "docs/sql.md",
+    "src/sql/mod.rs",
+    "src/sql/prepare.rs",
+    "tests/prepare.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Script text and parameters cross the query parser boundary.",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Prepare typed read-only scripts with bounded planning",
+  "tree": "SQL-01"
+}

@@ -1,0 +1,58 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "SVC-01",
+      "text": "A loopback client with a valid instance credential completes the key trace on the shared Rust backend."
+    },
+    {
+      "done": false,
+      "origin": "SVC-01",
+      "text": "Missing and incorrect credentials each fail before any data operation reaches the backend."
+    },
+    {
+      "done": false,
+      "origin": "SVC-01",
+      "text": "Default startup opens only a loopback listener and rejects unapproved addresses."
+    },
+    {
+      "done": false,
+      "origin": "SVC-01",
+      "text": "Oversized frames, queue saturation and expired requests return bounded errors without committing a mutation."
+    },
+    {
+      "done": false,
+      "origin": "SVC-01",
+      "text": "A stalled client cannot prevent another admitted request from completing within its configured deadline."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "RUST-01"
+  ],
+  "forest": "F-SVC-01",
+  "group": "Service",
+  "id": "SVC-01",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Keep service dependencies opt-in and use a private versioned request envelope. Define scope per instance. Authenticate before dispatch, bound decoding, connections, in-flight work and queued bytes, and redact secrets and payloads in errors. Run synthetic clients and inspect listener bindings and rejection counters. No public compatibility promise.",
+  "paths": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "docs/service.md",
+    "src/bin/sparsekv/main.rs",
+    "src/bin/sparsekv/protocol.rs",
+    "tests/service.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Network clients require authentication, input limits and isolation between instances.",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Host the embedded backend behind a private local protocol",
+  "tree": "SVC-01"
+}

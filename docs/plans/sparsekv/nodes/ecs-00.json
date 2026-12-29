@@ -1,0 +1,39 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "ECS-00",
+      "text": "A compatibility record identifies one available, approved Farwake ECS revision and the exact crate features used for storage."
+    },
+    {
+      "done": false,
+      "origin": "ECS-00",
+      "text": "The record cites upstream evidence for typed archetype access, stable entity identity, mutation visibility and a supported execution mode."
+    },
+    {
+      "done": false,
+      "origin": "ECS-00",
+      "text": "The dependency inspection finds no SQL requirement in ECS."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [],
+  "group": "Storage",
+  "id": "ECS-00",
+  "issues": [],
+  "kind": "input",
+  "notes": "The upstream ECS team supplies this input. The SparseKV implementer records evidence from the actual public interface before taking the storage dependency. Keep this open while the interface is unavailable. Optional group indexing and regrouping can arrive separately. KV-01, KV-02 and SQL preparation can proceed independently.",
+  "paths": [
+    "docs/ecs-compatibility.md"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": null,
+  "status": "pending",
+  "title": "Verify the minimum Farwake ECS storage contract"
+}

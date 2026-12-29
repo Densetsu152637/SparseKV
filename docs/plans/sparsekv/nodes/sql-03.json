@@ -1,0 +1,58 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "SQL-03",
+      "text": "Count and grouped aggregate fixtures agree with a reference calculation on the same committed view."
+    },
+    {
+      "done": false,
+      "origin": "SQL-03",
+      "text": "Empty inputs, absent optional components and expired records follow the documented aggregate rules."
+    },
+    {
+      "done": false,
+      "origin": "SQL-03",
+      "text": "Crossing the group or working-byte limit returns the specified error before an extra group allocation."
+    },
+    {
+      "done": false,
+      "origin": "SQL-03",
+      "text": "Checked integer overflow returns a typed error without publishing a partial aggregate."
+    },
+    {
+      "done": false,
+      "origin": "SQL-03",
+      "text": "Telemetry fixtures expose operation counts and duration without raw keys, values or script text."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "SQL-02"
+  ],
+  "forest": "F-SQL-03",
+  "group": "Queries",
+  "id": "SQL-03",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Extend the prepared read subset with allow-listed aggregates and explicit null semantics. Test skew, high cardinality and concurrent expiry using the same snapshot and budget accounting as key reads. Separate queryable application metrics from operational counters.",
+  "paths": [
+    "docs/sql.md",
+    "src/sql/aggregate.rs",
+    "src/sql/execute.rs",
+    "src/sql/mod.rs",
+    "src/sql/prepare.rs",
+    "tests/sql_metrics.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Untrusted aggregates can consume memory or expose data through telemetry.",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Compute bounded aggregate metrics over live components",
+  "tree": "SQL-03"
+}

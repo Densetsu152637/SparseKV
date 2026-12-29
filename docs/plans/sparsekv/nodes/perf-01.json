@@ -1,0 +1,49 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "PERF-01",
+      "text": "The benchmark rejects a result mismatch between prepared reads and a reference calculation."
+    },
+    {
+      "done": false,
+      "origin": "PERF-01",
+      "text": "The report records the dataset seed, workload mix, build revision, execution mode and sample count for every run."
+    },
+    {
+      "done": false,
+      "origin": "PERF-01",
+      "text": "Direct lookup, repeated preparation, plan reuse and aggregate scans each report latency percentiles, visited rows and peak owned bytes."
+    },
+    {
+      "done": false,
+      "origin": "PERF-01",
+      "text": "The overload run records budget rejections and verifies that a later in-budget read succeeds."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "SQL-03"
+  ],
+  "forest": "F-PERF-01",
+  "group": "Queries",
+  "id": "PERF-01",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Run identical warm and cold traces at two data sizes under fixed resource limits. Capture median and tail latency, throughput and memory cost with the same sample window. Keep any performance target provisional until measured. Include optional group paths only when available.",
+  "paths": [
+    "docs/performance.md",
+    "examples/workloads.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Measure prepared lookups and metrics under bounded load",
+  "tree": "PERF-01"
+}

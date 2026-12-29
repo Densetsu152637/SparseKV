@@ -1,0 +1,58 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "KV-03",
+      "text": "Exactly one of two simultaneous updates with the same expected revision commits."
+    },
+    {
+      "done": false,
+      "origin": "KV-03",
+      "text": "The expiry trace reports a miss at the deadline even before cleanup runs."
+    },
+    {
+      "done": false,
+      "origin": "KV-03",
+      "text": "An obsolete deadline or revision cannot remove or overwrite a replacement after delete and reinsert."
+    },
+    {
+      "done": false,
+      "origin": "KV-03",
+      "text": "A quota rejection leaves the value, revision, expiry metadata and accounting unchanged."
+    },
+    {
+      "done": false,
+      "origin": "KV-03",
+      "text": "One cleanup pass visits at most its configured work limit under repeated deadline changes."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "ECS-01"
+  ],
+  "forest": "F-KV-03",
+  "group": "Storage",
+  "id": "KV-03",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Serialize each single-key mutation at one commit point. Test with a controlled clock and barriers, including deadline overflow, repeated refresh and an expired key under memory pressure. Bound entry count and owned bytes including index and expiry bookkeeping. Charge cleanup work separately from logical visibility.",
+  "paths": [
+    "docs/semantics.md",
+    "src/store/expiry.rs",
+    "src/store/mod.rs",
+    "src/store/mutation.rs",
+    "tests/atomic.rs",
+    "tests/expiry.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Make conditional writes, expiry and capacity atomic",
+  "tree": "KV-03"
+}

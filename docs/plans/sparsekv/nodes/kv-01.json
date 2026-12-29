@@ -1,0 +1,51 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "KV-01",
+      "text": "A downstream Rust test constructs every request and result variant using only the library and the standard library."
+    },
+    {
+      "done": false,
+      "origin": "KV-01",
+      "text": "The test-only oracle reproduces the documented outcomes for missing, empty, binary, overwritten and deleted values."
+    },
+    {
+      "done": false,
+      "origin": "KV-01",
+      "text": "An injected clock reproduces the specified outcomes for compare-and-set, expiry at equality and a rejected oversized write."
+    },
+    {
+      "done": false,
+      "origin": "KV-01",
+      "text": "The locked dependency graph contains only SparseKV."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [],
+  "forest": "F-KV-01",
+  "group": "Contracts",
+  "id": "KV-01",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Start here. Specify opaque byte keys and values, size limits, revision tokens, absence and error precedence. Keep the reference map under tests. Fix time and expected outputs in the shared trace so a later store cannot define its own oracle. Inspect the public surface and run the contract target in the authorized check environment.",
+  "paths": [
+    "README.md",
+    "docs/semantics.md",
+    "src/contract.rs",
+    "src/lib.rs",
+    "tests/common/trace.rs",
+    "tests/contract.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Define key operations and a deterministic reference trace",
+  "tree": "KV-01"
+}

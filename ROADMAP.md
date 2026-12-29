@@ -1,0 +1,32 @@
+# SparseKV roadmap
+
+[Overview](README.md) · [Implementation handoff](HANDOFF.md) · [Feature plan](docs/plans/sparsekv/plan.json)
+
+The first useful result will be a Rust application that can put, read, replace and expire a record in memory. The same operations will later serve a game loop or a private cloud service. The milestones below describe planned behavior. The [plan nodes](docs/plans/sparsekv/nodes/) own status, dependencies, proposed paths and acceptance checks.
+
+## Storage and query boundaries
+
+Farwake ECS will own the live record in archetype storage. Each key will identify an entity with typed components for the key bytes, payload bytes, revision and optional expiry. A SparseKV index will map keys to validated entity identities so moving a row cannot redirect a lookup. SparseKV will commit changes to the components, index, expiry schedule and memory accounting together.
+
+SparseKV will map approved components to a versioned read catalog. A prepared script will bind typed values and read one committed view at a fixed expiry time. Limits will apply to the whole script, including snapshot creation, planning, rows visited, aggregate state and output. An overrun will return an error and release the view. The ECS team owns storage and execution primitives. SQL parsing, binding, execution and metrics stay in SparseKV.
+
+## Milestones
+
+| Outcome | Why it comes here | Plan details |
+| --- | --- | --- |
+| Specify the Rust contract | Fixed input and output traces make the first tests independent of an upstream release. The catalog also lets SQL preparation start early. | [Key operations](docs/plans/sparsekv/nodes/kv-01.json) · [Typed catalog](docs/plans/sparsekv/nodes/kv-02.json) |
+| Store records in ECS | Verify a supported interface before pinning it. Reuse the same traces to catch stale identities, partial mutations and expiry races. | [Upstream input](docs/plans/sparsekv/nodes/ecs-00.json) · [Archetypes](docs/plans/sparsekv/nodes/ecs-01.json) · [Atomic operations](docs/plans/sparsekv/nodes/kv-03.json) |
+| Embed the database | A Rust consumer should be able to create isolated instances and observe the restart policy before a service wraps them. | [Native library](docs/plans/sparsekv/nodes/rust-01.json) |
+| Run predictable queries | A single view keeps a script consistent under concurrent writes. Measure repeated key lookups and aggregate scans separately. | [Snapshots](docs/plans/sparsekv/nodes/snap-01.json) · [Preparation](docs/plans/sparsekv/nodes/sql-01.json) · [Hot reads](docs/plans/sparsekv/nodes/sql-02.json) · [Metrics](docs/plans/sparsekv/nodes/sql-03.json) · [Measurements](docs/plans/sparsekv/nodes/perf-01.json) |
+| Package a private service | A thin authenticated adapter can start once embedding works. The same traces must agree across native and container clients before claiming parity. | [Protocol](docs/plans/sparsekv/nodes/svc-01.json) · [Dockerfile and lifecycle](docs/plans/sparsekv/nodes/svc-02.json) · [Parity](docs/plans/sparsekv/nodes/svc-03.json) |
+
+Optional ECS work has a separate [upstream prerequisite](docs/plans/sparsekv/nodes/ecs-opt.json). Once available, [compare runtimes and storage layouts](docs/plans/sparsekv/nodes/ecs-02.json) at deterministic stage boundaries. Stable group indexes must remain opt-in. Regrouping must preserve identities and snapshots. Measure the extra memory and update cost before enabling an index for a workload.
+
+## Decisions reserved for the owner
+
+| Decision | Proposed starting point | Revisit when |
+| --- | --- | --- |
+| Live SQL writes | Keep scripts read-only. Use atomic key operations for mutations. | A workload needs scripted writes and defines transaction scope, conflicts and rollback. |
+| Wire compatibility | Use a private, versioned protocol for local tests. SparseKV makes no Redis compatibility claim. | A named client requires specific protocol behavior and supplies compatibility cases. |
+| Persistence and recovery | Exercise a volatile profile that loses all records on restart. Leave the production default open. | The owner chooses acceptable data loss, recovery time and a source for restoring records. |
+| External deployment | Limit verification to isolated local instances with bounded resources and loopback-only host access. | The owner approves a target, exposure policy, credentials, operating limits and rollback procedure. |

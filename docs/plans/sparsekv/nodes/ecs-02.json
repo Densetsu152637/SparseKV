@@ -1,0 +1,53 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "All documented supported execution modes reproduce the same stage-by-stage trace for identical inputs."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "The indexed and unindexed paths return the same keys and component values for the selected group."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "Regrouping between committed stages preserves key identity and the contents of an already captured view."
+    },
+    {
+      "done": false,
+      "origin": "ECS-02",
+      "text": "The group experiment records added memory and update work relative to the baseline."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "ECS-OPT",
+    "SNAP-01"
+  ],
+  "forest": "F-ECS-02",
+  "group": "Storage",
+  "id": "ECS-02",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Take this work only when upstream exposes runtime selection, opt-in stable groups and regrouping. Record the actual revision and available mechanisms first. Exercise deterministic stages with insertion, expiry and deletion while rows move. Keep the basic path available and leave the optimization disabled unless the target query benefits.",
+  "paths": [
+    "docs/ecs-compatibility.md",
+    "src/store/ecs.rs",
+    "src/store/groups.rs",
+    "src/store/mod.rs",
+    "tests/runtime_parity.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "few-medium",
+  "status": "pending",
+  "title": "Verify optional indexes and regrouping across ECS runtimes",
+  "tree": "ECS-02"
+}

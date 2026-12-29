@@ -1,0 +1,145 @@
+{
+  "forestBase": 1,
+  "forests": [
+    {
+      "id": "F-ECS-01",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Store live records in Farwake archetypes"
+    },
+    {
+      "id": "F-ECS-02",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Verify optional indexes and regrouping across ECS runtimes"
+    },
+    {
+      "id": "F-KV-01",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Define key operations and a deterministic reference trace"
+    },
+    {
+      "id": "F-KV-02",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Describe typed components in a versioned read catalog"
+    },
+    {
+      "id": "F-KV-03",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Make conditional writes, expiry and capacity atomic"
+    },
+    {
+      "id": "F-PERF-01",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Measure prepared lookups and metrics under bounded load"
+    },
+    {
+      "id": "F-RUST-01",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Expose an embedded database with an explicit restart policy"
+    },
+    {
+      "id": "F-SNAP-01",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Read a bounded consistent view of typed components"
+    },
+    {
+      "id": "F-SQL-01",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Prepare typed read-only scripts with bounded planning"
+    },
+    {
+      "id": "F-SQL-02",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Execute prepared hot-path reads against a single view"
+    },
+    {
+      "id": "F-SQL-03",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Compute bounded aggregate metrics over live components"
+    },
+    {
+      "id": "F-SVC-01",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Host the embedded backend behind a private local protocol"
+    },
+    {
+      "id": "F-SVC-02",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Package an isolated service with bounded startup and shutdown"
+    },
+    {
+      "id": "F-SVC-03",
+      "pinned": false,
+      "repo": "local/SparseKV",
+      "title": "Replay the same key and SQL traces through both entry points"
+    }
+  ],
+  "gates": [],
+  "groups": [
+    {
+      "id": "Contracts",
+      "title": "Contracts"
+    },
+    {
+      "id": "Storage",
+      "title": "Storage"
+    },
+    {
+      "id": "Embedding",
+      "title": "Embedding"
+    },
+    {
+      "id": "Queries",
+      "title": "Queries"
+    },
+    {
+      "id": "Service",
+      "title": "Service"
+    }
+  ],
+  "moves": [],
+  "revisions": [
+    {
+      "date": "2026-12-29",
+      "note": "plan created",
+      "op": "init",
+      "rev": 1
+    },
+    {
+      "date": "2026-12-29",
+      "note": "grouped 14 node(s) into forests",
+      "op": "forest-group",
+      "rev": 2
+    },
+    {
+      "check": 2,
+      "date": "2026-12-29",
+      "node": "SQL-02",
+      "note": "replaced SQL-02 check 2",
+      "op": "replace-check",
+      "rev": 3
+    },
+    {
+      "check": 5,
+      "date": "2026-12-29",
+      "node": "SVC-02",
+      "note": "replaced SVC-02 check 5",
+      "op": "replace-check",
+      "rev": 4
+    }
+  ],
+  "schema": 3,
+  "title": "SparseKV feature roadmap"
+}
