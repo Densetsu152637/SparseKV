@@ -5,16 +5,15 @@ use super::Socket;
 use crate::{
     Caller, Dispatcher, Limits,
     protocol::{self, Fault, Reply},
-    stream::{self, Command, Download, Input, Kind, Upload},
+    stream::{self, Command, Download, Input, Kind, MAX_STREAMS, Rejected, Upload},
 };
 use futures_util::{SinkExt, StreamExt};
 use std::{
     collections::BTreeMap, future::pending, pin::Pin, sync::atomic::Ordering, time::Instant,
 };
-use tokio::time::{sleep_until, timeout_at};
+use tokio::time::{sleep_until, timeout, timeout_at};
 use tokio_tungstenite::tungstenite::{Error, Message};
 
-const MAX_STREAMS: usize = 4;
 const MAX_REPLIES: usize = 2;
 
 enum Stop {
@@ -45,6 +44,7 @@ struct Peer<'a> {
     idle: Instant,
     highest: u64,
     uploads: BTreeMap<u64, Upload>,
+    rejected: Rejected,
     running: Option<Running<'a>>,
     replies: BTreeMap<u64, Download>,
 }
@@ -59,14 +59,22 @@ pub(super) async fn serve(socket: Socket, caller: Caller, dispatcher: &Dispatche
         idle: Instant::now() + limits.io_timeout,
         highest: 0,
         uploads: BTreeMap::new(),
+        rejected: Rejected::default(),
         running: None,
         replies: BTreeMap::new(),
     };
     let stopped = peer.run().await;
     // Signal cancellation before attempting even a best-effort diagnostic.
     peer.running = None;
-    if let Err(Stop::Invalid(fault)) = stopped {
-        let _ = peer.refuse(0, fault).await;
+    match stopped {
+        Ok(()) => {
+            // Tungstenite queues the peer's Close reply while reading it.
+            let _ = timeout(limits.io_timeout, peer.socket.flush()).await;
+        }
+        Err(Stop::Invalid(fault)) => {
+            let _ = peer.refuse(0, fault).await;
+        }
+        Err(Stop::Disconnected) => {}
     }
 }
 
@@ -89,10 +97,10 @@ impl Peer<'_> {
                 message = self.socket.next() => match message {
                     Some(Ok(Message::Binary(bytes))) => self.input(stream::decode(&bytes)?).await?,
                     Some(Ok(Message::Ping(_) | Message::Pong(_))) => continue,
-                    Some(Ok(Message::Close(_))) | None => return Ok(()),
+                    Some(Ok(Message::Close(_))) => return Ok(()),
                     Some(Ok(Message::Text(_) | Message::Frame(_))) => return Err(Fault::Malformed.into()),
                     Some(Err(Error::Capacity(_))) => return Err(Fault::TooLarge.into()),
-                    Some(Err(_)) => return Err(Stop::Disconnected),
+                    Some(Err(_)) | None => return Err(Stop::Disconnected),
                 }
             }
             self.idle = Instant::now() + self.limits.io_timeout;
@@ -127,18 +135,20 @@ impl Peer<'_> {
             .iter()
             .find(|(_, up)| up.deadline(&self.limits) <= now)
         {
-            self.uploads.remove(&id);
-            return self.refuse(id, Fault::Expired).await;
+            return self.reject_upload(id, Fault::Expired).await;
         }
         if let Some((&id, reply)) = self.replies.iter().find(|(_, reply)| reply.deadline <= now) {
-            let fault = interrupted(reply.mutation, Fault::Expired);
+            let mutation = reply.mutation;
             self.replies.remove(&id);
-            return self.abort(id, fault).await;
+            return self.expire_download(id, mutation).await;
         }
         Ok(())
     }
 
     async fn input(&mut self, input: Input<'_>) -> Step {
+        if self.rejected.discard(&input, Instant::now())? {
+            return Ok(());
+        }
         let id = input.id;
         match input.command {
             Command::Data(seq, data) => self.data(id, seq, data).await,
@@ -153,7 +163,7 @@ impl Peer<'_> {
         if id > self.highest {
             self.highest = id;
             if self.active() >= MAX_STREAMS {
-                return self.refuse(id, Fault::Busy).await;
+                return self.reject_upload(id, Fault::Busy).await;
             }
             self.uploads.insert(id, Upload::new(now));
         }
@@ -169,10 +179,15 @@ impl Peer<'_> {
             upload.push(seq, bytes, &self.limits)
         };
         if let Err(fault) = result {
-            self.uploads.remove(&id);
-            return self.refuse(id, fault).await;
+            return self.reject_upload(id, fault).await;
         }
         Ok(())
+    }
+
+    async fn reject_upload(&mut self, id: u64, fault: Fault) -> Step {
+        self.uploads.remove(&id);
+        self.rejected.upload(id, Instant::now(), &self.limits);
+        self.refuse(id, fault).await
     }
 
     async fn dispatch(&mut self, id: u64, seq: u32) -> Step {
@@ -236,6 +251,12 @@ impl Peer<'_> {
         self.send_window(id, 0, 1).await
     }
 
+    async fn expire_download(&mut self, id: u64, mutation: bool) -> Step {
+        // Already-granted Next messages can cross the timeout Abort in flight.
+        self.rejected.download(id, Instant::now(), &self.limits);
+        self.abort(id, interrupted(mutation, Fault::Expired)).await
+    }
+
     async fn send_window(&mut self, id: u64, seq: u32, credit: u8) -> Step {
         let mut reply = self.replies.remove(&id).ok_or(Fault::Malformed)?;
         if seq != reply.next {
@@ -245,9 +266,7 @@ impl Peer<'_> {
         // another valid credit arrives, and only one frame is queued at a time.
         for _ in 0..credit {
             if Instant::now() >= reply.deadline {
-                return self
-                    .abort(id, interrupted(reply.mutation, Fault::Expired))
-                    .await;
+                return self.expire_download(id, reply.mutation).await;
             }
             self.write(reply.chunk(id)?, reply.deadline).await?;
             if reply.done() {

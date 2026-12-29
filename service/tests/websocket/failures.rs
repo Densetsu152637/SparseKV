@@ -85,7 +85,7 @@ async fn invalid_envelopes_and_text_terminate_without_dispatch_or_echo() {
         let mut client = Client::open(&server).await;
         client.send(message).await;
         client.abort(0, code).await;
-        client.closed().await;
+        client.transport_ended().await;
     }
     assert_eq!(dispatcher.metrics().submitted.load(SeqCst), 0);
     server.shutdown().await.unwrap();
@@ -153,7 +153,7 @@ async fn aggregate_limit_is_inclusive_and_reusing_a_terminal_id_cannot_repeat_a_
         .put_frame(2, 0, 0, &request(2, &through(b"x"), 3000))
         .await;
     client.abort(0, 1).await;
-    client.closed().await;
+    client.transport_ended().await;
     server.shutdown().await.unwrap();
     assert_eq!(calls.load(SeqCst), 1);
 }
@@ -185,7 +185,7 @@ async fn excessive_websocket_length_is_rejected_before_the_payload() {
         start(wide(7), Authority::default(), Limits::default()).await;
     client.declare_oversized_frame().await;
     client.abort(0, 4).await;
-    client.closed().await;
+    client.transport_ended().await;
     server.shutdown().await.unwrap();
     assert_eq!(dispatcher.metrics().submitted.load(SeqCst), 0);
 }
@@ -200,6 +200,61 @@ async fn a_skipped_credit_cannot_release_another_chunk() {
     assert_eq!(client.read(id, 0).await.0, 4);
     client.put_frame(id, 3, 2, &[2]).await;
     client.abort(0, 1).await;
-    client.closed().await;
+    client.transport_ended().await;
     server.shutdown().await.unwrap();
+}
+
+#[tokio::test]
+async fn sixty_fifth_byte_rejects_only_one_upload_and_discards_its_pipelined_tail() {
+    let limits = Limits {
+        request_bytes: 64,
+        ..Limits::default()
+    };
+    let source = Authority::default();
+    let calls = source.calls.clone();
+    let (server, dispatcher, mut client) = start(wide(7), source, limits).await;
+    let sibling = request(1, &through(b"ok"), 3000);
+    let rejected = request(2, &through(&[b'z'; 45]), 3000);
+    let fits = 64 - sibling.len();
+    assert!(rejected.len() > fits + 1 && rejected.len() <= 64);
+    client.put_frame(1, 0, 0, &sibling).await;
+    client.put_frame(2, 0, 0, &rejected[..fits]).await;
+    client.put_frame(2, 0, 1, &rejected[fits..fits + 1]).await;
+    client.put_frame(2, 0, 2, &rejected[fits + 1..]).await;
+    client.put_frame(2, 1, 3, &[]).await;
+    client.put_frame(1, 1, 1, &[]).await;
+    client.abort(2, 4).await;
+    assert_eq!(client.receive(1, 8).await, (0, vec![NULL], 0));
+    assert_cache(&mut client, b"OK").await;
+    assert_eq!(dispatcher.metrics().refused.load(SeqCst), 1);
+    assert_eq!(dispatcher.metrics().dispatched.load(SeqCst), 2);
+    server.shutdown().await.unwrap();
+    assert_eq!(calls.load(SeqCst), 1);
+}
+
+#[tokio::test]
+async fn busy_upload_discards_data_and_end_without_invalidating_a_sibling() {
+    let source = Authority::default();
+    let calls = source.calls.clone();
+    let (server, dispatcher, mut client) = start(wide(7), source, Limits::default()).await;
+    for id in 1..=4 {
+        client
+            .put_frame(id, 0, 0, &request(id, &through(b"ok"), 3000))
+            .await;
+    }
+    let rejected = request(5, &through(b"x"), 3000);
+    client.put_frame(5, 0, 0, &rejected[..4]).await;
+    client.put_frame(5, 0, 1, &rejected[4..]).await;
+    client.put_frame(5, 1, 2, &[]).await;
+    client.put_frame(1, 1, 1, &[]).await;
+    client.abort(5, 6).await;
+    assert_eq!(client.receive(1, 8).await, (0, vec![NULL], 0));
+    assert_cache(&mut client, b"OK").await;
+    // The discarded ID is terminal even once a slot is available.
+    client.put_frame(5, 0, 0, &rejected).await;
+    client.abort(0, 1).await;
+    client.transport_ended().await;
+    assert_eq!(dispatcher.metrics().dispatched.load(SeqCst), 2);
+    server.shutdown().await.unwrap();
+    assert_eq!(calls.load(SeqCst), 1);
 }

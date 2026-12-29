@@ -5,11 +5,16 @@ use crate::{
     protocol::{self, Fault, Request, VERSION},
 };
 use minicbor::{Decoder, Encoder};
-use std::time::Instant;
+use std::{collections::VecDeque, time::Instant};
 
 const CHUNK_BYTES: usize = 16 * 1024;
 pub(crate) const FRAME_BYTES: usize = CHUNK_BYTES + 64;
 const MAX_CREDIT: u8 = 8;
+pub(crate) const MAX_STREAMS: usize = 4;
+
+fn max_chunks(limits: &Limits) -> usize {
+    limits.request_bytes.div_ceil(4096).max(16)
+}
 
 pub(crate) struct Input<'a> {
     pub(crate) id: u64,
@@ -69,6 +74,68 @@ pub(crate) fn encode(id: u64, kind: Kind, seq: u32, body: &[u8]) -> Result<Vec<u
     Ok(enc.into_writer())
 }
 
+// A sender may have pipelined more chunks and End before observing a refusal.
+// Retain only a bounded discard allowance, never the rejected bytes or a slot.
+#[derive(Default)]
+pub(crate) struct Rejected(VecDeque<Tail>);
+
+struct Tail {
+    id: u64,
+    until: Instant,
+    remaining: Remainder,
+}
+
+enum Remainder {
+    Data(usize),
+    Credit(usize),
+}
+
+impl Rejected {
+    pub(crate) fn upload(&mut self, id: u64, now: Instant, limits: &Limits) {
+        self.remember(
+            id,
+            now + limits.io_timeout,
+            Remainder::Data(max_chunks(limits)),
+        );
+    }
+
+    pub(crate) fn download(&mut self, id: u64, now: Instant, limits: &Limits) {
+        let count = limits.response_bytes.div_ceil(CHUNK_BYTES);
+        self.remember(id, now + limits.io_timeout, Remainder::Credit(count));
+    }
+
+    fn remember(&mut self, id: u64, until: Instant, remaining: Remainder) {
+        if self.0.len() == MAX_STREAMS {
+            self.0.pop_front();
+        }
+        self.0.push_back(Tail {
+            id,
+            until,
+            remaining,
+        });
+    }
+
+    pub(crate) fn discard(&mut self, input: &Input<'_>, now: Instant) -> Result<bool, Fault> {
+        self.0.retain(|tail| tail.until > now);
+        let Some(index) = self.0.iter().position(|tail| tail.id == input.id) else {
+            return Ok(false);
+        };
+        match (&input.command, &mut self.0[index].remaining) {
+            (Command::Data(seq, _), Remainder::Data(left))
+            | (Command::Next(seq, _), Remainder::Credit(left))
+                if *seq > 0 && *left > 0 =>
+            {
+                *left -= 1;
+            }
+            (Command::End(_), Remainder::Data(_)) | (Command::Cancel, _) => {
+                self.0.remove(index);
+            }
+            _ => return Err(Fault::Malformed),
+        }
+        Ok(true)
+    }
+}
+
 pub(crate) struct Upload {
     started: Instant,
     next: u32,
@@ -97,7 +164,7 @@ impl Upload {
             return Err(Fault::Malformed);
         }
         // Bound packet work as well as bytes, even for single-byte uploads.
-        if seq as usize >= limits.request_bytes.div_ceil(4096).max(16)
+        if seq as usize >= max_chunks(limits)
             || bytes.len() > limits.request_bytes.saturating_sub(self.bytes.len())
         {
             return Err(Fault::TooLarge);

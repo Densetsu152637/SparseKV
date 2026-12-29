@@ -122,7 +122,23 @@ impl Client {
             .unwrap();
     }
 
-    pub(super) async fn closed(&mut self) {
+    pub(super) async fn close_with_echo(&mut self) {
+        use tokio_tungstenite::tungstenite::protocol::{CloseFrame, frame::coding::CloseCode};
+        let close = Message::Close(Some(CloseFrame {
+            code: CloseCode::Normal,
+            reason: "finished".into(),
+        }));
+        self.send(close.clone()).await;
+        let reply = timeout(WAIT, self.socket.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(reply, close);
+    }
+
+    // A parser failure, abrupt shutdown or idle expiry may close TCP directly.
+    pub(super) async fn transport_ended(&mut self) {
         let next = timeout(WAIT, self.socket.next()).await.unwrap();
         assert!(matches!(next, None | Some(Err(_) | Ok(Message::Close(_)))));
     }
@@ -141,7 +157,7 @@ impl Client {
         assert_eq!(dec.u8().unwrap(), 1);
         assert_eq!(dec.u64().unwrap(), id);
         let kind = dec.u8().unwrap();
-        assert_eq!(dec.u32().unwrap(), seq);
+        assert_eq!(dec.u32().unwrap(), if kind == 6 { 0 } else { seq });
         let payload = dec.bytes().unwrap().to_vec();
         assert_eq!(dec.position(), bytes.len());
         assert!((1..=CHUNK).contains(&payload.len()));
@@ -154,28 +170,35 @@ impl Client {
         assert_eq!(response(id, &body), (code, vec![NULL]));
     }
 
-    pub(super) async fn receive(&mut self, id: u64) -> (u8, Vec<u8>) {
+    // Return the count of preceding nonterminal chunks as well as the result.
+    // A zero window lets a test withhold subsequent credit.
+    pub(super) async fn receive(&mut self, id: u64, window: u8) -> (u8, Vec<u8>, u32) {
         let mut bytes = Vec::new();
         let mut credit = 1;
         for seq in 0..1024 {
             let (kind, data) = self.read(id, seq).await;
             if kind == 6 {
-                assert_eq!(seq, 0, "failed operation exposed partial data");
-                let result = response(id, &data);
-                assert_ne!(result.0, 0);
-                return result;
+                drop(bytes);
+                let (code, payload) = response(id, &data);
+                assert_ne!(code, 0);
+                // Execution and encoding failures must precede every chunk.
+                if seq > 0 {
+                    assert!(matches!(code, 5 | 7 | 8), "partial failed operation");
+                }
+                return (code, payload, seq);
             }
+            assert!(credit > 0, "unexpected chunk without credit");
             bytes.extend_from_slice(&data);
             if kind == 5 {
-                let result = response(id, &bytes);
-                assert_eq!(result.0, 0);
-                return result;
+                let (code, payload) = response(id, &bytes);
+                assert_eq!(code, 0);
+                return (code, payload, seq);
             }
             assert_eq!(kind, 4);
             assert_eq!(data.len(), CHUNK);
             credit -= 1;
-            if credit == 0 {
-                credit = 8;
+            if credit == 0 && window > 0 {
+                credit = window;
                 self.put_frame(id, 3, seq + 1, &[credit]).await;
             }
         }
@@ -184,7 +207,30 @@ impl Client {
 
     pub(super) async fn rpc(&mut self, op: &[u8]) -> (u8, Vec<u8>) {
         let id = self.submit(op, 3000).await;
-        self.receive(id).await
+        let (code, payload, _) = self.receive(id, 8).await;
+        (code, payload)
+    }
+
+    pub(super) async fn tagged(&mut self, op: &[u8], tag: u8, expected: u8) -> Vec<u8> {
+        let id = self.highest + 1;
+        let mut enc = Encoder::new(Vec::new());
+        enc.array(5)
+            .unwrap()
+            .u8(1)
+            .unwrap()
+            .u64(id)
+            .unwrap()
+            .u64(3000)
+            .unwrap()
+            .bytes(&[tag; 16])
+            .unwrap();
+        let mut body = enc.into_writer();
+        body.extend_from_slice(op);
+        self.put_frame(id, 0, 0, &body).await;
+        self.put_frame(id, 1, 1, &[]).await;
+        let (code, payload, _) = self.receive(id, 8).await;
+        assert_eq!(code, expected);
+        payload
     }
 
     pub(super) async fn expect(&mut self, op: &[u8], expected: u8) -> Vec<u8> {

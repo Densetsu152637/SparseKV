@@ -26,7 +26,7 @@ async fn cancelling_one_upload_leaves_its_sibling_and_releases_a_slot() {
     client.abort(1, 8).await;
     assert_eq!(client.expect(&point(10, b'k'), 0).await, [NULL]);
     client.put_frame(2, 1, 1, &[]).await;
-    assert_eq!(client.receive(2).await, (0, vec![NULL]));
+    assert_eq!(client.receive(2, 8).await, (0, vec![NULL], 0));
     assert_cache(&mut client, b"OK").await;
     server.shutdown().await.unwrap();
     assert_eq!(calls.load(SeqCst), 1);
@@ -102,14 +102,19 @@ async fn expired_partial_input_and_missing_credit_are_reclaimed_then_idle_closes
         .put_frame(1, 0, 0, &request(1, &through(b"ok"), 3000))
         .await;
     client.abort(1, 5).await;
+    // A final chunk and End can already be on the wire when the timer fires.
+    client.put_frame(1, 0, 1, &[0]).await;
+    client.put_frame(1, 1, 2, &[]).await;
     assert_eq!(dispatcher.metrics().dispatched.load(SeqCst), 0);
     client
         .expect(&serialize_put(Put::new(b"k", &vec![3; CHUNK])), 0)
         .await;
     let id = client.submit(&point(1, b'k'), 3000).await;
-    assert_eq!(client.read(id, 0).await.0, 4);
-    client.abort(id, 5).await;
-    client.closed().await;
+    assert_eq!(client.receive(id, 0).await, (5, vec![NULL], 1));
+    // A credit crossing the expiration must not close the peer or restart output.
+    client.put_frame(id, 3, 1, &[1]).await;
+    assert_eq!(client.expect(&point(1, b'x'), 0).await, [NULL]);
+    client.transport_ended().await;
     server.shutdown().await.unwrap();
 }
 
@@ -219,7 +224,7 @@ async fn cancellation_of_a_waiting_write_cannot_dispatch_it_later() {
     second.cancel(queued).await;
     second.abort(queued, 7).await;
     resume.send(()).unwrap();
-    assert_eq!(first.receive(id).await, (0, vec![NULL]));
+    assert_eq!(first.receive(id, 8).await, (0, vec![NULL], 0));
     assert_cache(&mut second, b"OK").await;
     server.shutdown().await.unwrap();
     assert_eq!(calls.load(SeqCst), 1);
@@ -242,7 +247,7 @@ async fn duplicate_running_id_cannot_start_a_second_source_effect() {
         .put_frame(id, 0, 0, &request(id, &through(b"x"), 3000))
         .await;
     client.abort(0, 1).await;
-    client.closed().await;
+    client.transport_ended().await;
     resume.send(()).unwrap();
     server.shutdown().await.unwrap();
     assert_eq!(dispatcher.metrics().dispatched.load(SeqCst), 1);
@@ -262,7 +267,7 @@ async fn shutdown_cancels_the_upgraded_peer_then_drains_the_source() {
     client.submit(&through(b"ok"), 3000).await;
     timeout(WAIT, arrival).await.unwrap().unwrap();
     let closing = tokio::spawn(server.shutdown());
-    client.closed().await;
+    client.transport_ended().await;
     assert_eq!(dispatcher.metrics().cancelled.load(SeqCst), 1);
     assert!(!closing.is_finished());
     resume.send(()).unwrap();
@@ -304,4 +309,41 @@ async fn cancelling_a_dispatched_write_cannot_undo_a_late_source_commit() {
     server.shutdown().await.unwrap();
     assert_eq!(calls.load(SeqCst), 1);
     assert_eq!(dispatcher.metrics().uncertain.load(SeqCst), 1);
+}
+
+#[tokio::test]
+async fn valid_close_echoes_the_code_and_reason_after_cancelling_the_call() {
+    let (pause, arrival, resume) = gate();
+    let source = Authority {
+        pause: Some(pause),
+        ..Authority::default()
+    };
+    let calls = source.calls.clone();
+    let (server, dispatcher, mut client) = start(wide(7), source, Limits::default()).await;
+    client.submit(&through(b"ok"), 3000).await;
+    timeout(WAIT, arrival).await.unwrap().unwrap();
+    client.close_with_echo().await;
+    assert_eq!(dispatcher.metrics().cancelled.load(SeqCst), 1);
+    resume.send(()).unwrap();
+    server.shutdown().await.unwrap();
+    assert_eq!(calls.load(SeqCst), 1);
+}
+
+#[tokio::test]
+async fn recovery_across_connections_requires_the_original_logical_mutation_id() {
+    let source = Authority::default();
+    let calls = source.calls.clone();
+    let (server, _, mut first) = start(wide(7), source, Limits::default()).await;
+    first.tagged(&through(b"lost"), 3, 7).await;
+    first.close_with_echo().await;
+    let mut second = Client::open(&server).await;
+    // The new connection reuses correlation 1 but lacks the mutation tag.
+    second.expect(&point(18, b'k'), 21).await;
+    second.tagged(&point(18, b'k'), 2, 21).await;
+    second.expect(&point(10, b'k'), 20).await;
+    let repair = second.tagged(&point(18, b'k'), 3, 0).await;
+    second.expect(&publish(19, &repair, b'x'), 0).await;
+    assert_cache(&mut second, b"x").await;
+    server.shutdown().await.unwrap();
+    assert_eq!(calls.load(SeqCst), 1);
 }
