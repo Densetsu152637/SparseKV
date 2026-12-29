@@ -10,7 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
-from farwake import ADAPTER, Adapter, _plan, verify
+from farwake import ADAPTER, Adapter, _plan, verify, verify_storage_report
 from farwake_proposal import API, BRANCH, REF, REPOSITORY, propose
 from farwake_release import (
     REPO,
@@ -69,6 +69,15 @@ def _blob(oid: str, manifest: str) -> Record:
         "encoding": "base64",
         "size": len(manifest),
     }
+
+
+def _presence_fixture() -> None:
+    # These tests exercise the importer's file preflight only. Cargo compiles
+    # the real sources separately in the read-only release job.
+    for name in ("checks/kernel.rs", "checks/storage.rs", "src/store/mod.rs"):
+        path = ADAPTER / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("// source presence fixture\n", encoding="utf-8")
 
 
 class ReleaseFixture(unittest.TestCase):
@@ -226,6 +235,40 @@ class ReleaseFixture(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "remove"):
             verify(self.api, SCAFFOLD, imported)
 
+    def test_initial_and_updated_pins_require_both_targets_and_no_features(self) -> None:
+        first = SCAFFOLD.imported(self._add("v1.0.0"))
+        update = first.imported(self._add("v1.1.0"))
+        for candidate, base in ((first, SCAFFOLD), (update, first)):
+            manifest = candidate.manifest
+            self.assertIn("default-features = false", manifest)
+            for invalid in (
+                manifest.replace(", default-features = false", ""),
+                manifest.replace("default-features = false", "default-features = true"),
+                manifest.replace("default-features = false", "default-features = 0"),
+                manifest.replace("false }", 'false, features = ["extra"] }'),
+                manifest.replace("checks/storage.rs", "checks/kernel.rs"),
+                manifest.replace("released_storage", "unrelated"),
+                manifest.rsplit("[[test]]", 1)[0],
+            ):
+                with self.subTest(manifest=invalid), self.assertRaises(EvidenceError):
+                    verify(self.api, replace(candidate, manifest=invalid), base)
+
+    def test_missing_storage_blocks_bootstrap_before_any_output(self) -> None:
+        self._add("v1.0.0")
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            with patch.dict(os.environ, {"GITHUB_OUTPUT": "result", "DEFAULT_BRANCH": "main"}):
+                for path in ("checks/storage.rs", "src/store/mod.rs"):
+                    _presence_fixture()
+                    (ADAPTER / path).unlink()
+                    with self.subTest(path=path), self.assertRaisesRegex(EvidenceError, path):
+                        _plan(self.api, SCAFFOLD, "check")
+                    self.assertFalse(Path("result").exists())
+                    self.assertFalse((ADAPTER / "Cargo.toml").exists())
+                _presence_fixture()
+                _plan(self.api, SCAFFOLD, "check")
+                planned = Adapter.read(ADAPTER)
+                self.assertEqual(Path("result").read_text().strip(), f"digest={planned.digest()}")
+
     def test_native_updates_can_stay_stable(self) -> None:
         old = SCAFFOLD.imported(self._add("v1.0.0"))
         stable = old.imported(self._add("v1.1.0"))
@@ -258,12 +301,14 @@ class ReleaseFixture(unittest.TestCase):
     def test_repeatable_manual_import_and_build_binding(self) -> None:
         release = self._add("v0.13.0-experimental.1")
         with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
-            (ADAPTER / "src").mkdir(parents=True)
+            _presence_fixture()
             _plan(self.api, SCAFFOLD, "prepare")
             imported = Adapter.read(ADAPTER)
             self.assertEqual(imported.pin(), release)
             self.assertIn("pub use farwake_ecs as ecs;", imported.library)
             self.assertIn('path = "checks/kernel.rs"', imported.manifest)
+            self.assertIn('path = "checks/storage.rs"', imported.manifest)
+            self.assertEqual(len(imported.files()), 3)
             self.assertFalse(Path("Cargo.lock").exists())
             self.assertFalse(Path("service/Cargo.lock").exists())
             _plan(self.api, imported, "prepare")
@@ -438,6 +483,34 @@ class ProposalFixture(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "Existing branch"):
             propose(GitHub(), self.release, self.changes)
         self.assertEqual(self.writes, ["/git/trees"])
+
+
+class StorageReportFixture(unittest.TestCase):
+    """Prove a successful filter or an ignored trace cannot satisfy the gate."""
+
+    def test_all_storage_traces_must_execute(self) -> None:
+        names = ("storage_contract", "storage_rows", "storage_cache", "storage_schedule")
+        tests = [f"test {name} ... ok" for name in names]
+        summary = (
+            "test result: ok. 4 passed; 0 failed; 0 ignored; "
+            "0 measured; 0 filtered out; finished in 0.01s"
+        )
+        verify_storage_report([*tests, summary])
+        verify_storage_report([*tests, "test extra ... ok", summary.replace("4 passed", "5 passed")])
+        for missing in tests:
+            remaining = [line for line in tests if line != missing]
+            with self.subTest(missing=missing), self.assertRaises(EvidenceError):
+                verify_storage_report([*remaining, summary.replace("4 passed", "3 passed")])
+        for invalid in (
+            "",
+            summary.replace("4 passed", "0 passed"),
+            summary.replace("0 ignored", "1 ignored"),
+            summary.replace("0 filtered", "1 filtered"),
+            summary.replace("0 failed", "1 failed"),
+            summary.replace("4 passed", "5 passed"),
+        ):
+            with self.subTest(summary=invalid), self.assertRaises(EvidenceError):
+                verify_storage_report([*tests, invalid])
 
 
 class NetworkFixture(unittest.TestCase):
