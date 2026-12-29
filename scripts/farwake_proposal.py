@@ -1,9 +1,20 @@
 """Create one review branch without executing or checking out its contents."""
 
 import os
+from collections.abc import Iterator
 from urllib.parse import quote
 
-from farwake_release import GitHub, Release, WriteDenied, record, require, sha
+from farwake_release import (
+    MAX_PAGES,
+    EvidenceError,
+    GitHub,
+    Record,
+    Release,
+    WriteDenied,
+    record,
+    require,
+    sha,
+)
 
 REPOSITORY = "Densetsu152637/SparseKV"
 API = f"/repos/{REPOSITORY}"
@@ -13,11 +24,12 @@ REF = f"refs/heads/{BRANCH}"
 
 def instructions(base: str) -> str:
     """Return permission-independent reproduction steps for the job summary."""
-    compare = f"https://github.com/{REPOSITORY}/compare/{quote(base, safe='')}...{BRANCH}?expand=1"
+    compare = f"https://github.com/{REPOSITORY}/compare/{quote(base, safe='')}...{BRANCH}"
     return (
-        "If writes are restricted, see docs/farwake.md. Run "
-        "`python3 scripts/farwake.py prepare` in a clean checkout, review and "
-        f"push the adapter files on `{BRANCH}` if absent, then [open a PR]({compare})."
+        "If writes are restricted, see docs/farwake.md. Check for an existing review "
+        f"before recovering on `{BRANCH}` only. If absent, reproduce the import with "
+        f"`python3 scripts/farwake.py prepare`. [Review the diff]({compare}) and open "
+        f"only a draft with `gh pr create --draft --head {BRANCH} --fill`."
     )
 
 
@@ -27,13 +39,33 @@ def _ref(api: GitHub, branch: str) -> str:
     return sha(record(ref["object"])["sha"])
 
 
-def _existing_pr(api: GitHub) -> str | None:
+def _items(api: GitHub, path: str) -> Iterator[Record]:
+    separator = "&" if "?" in path else "?"
+    for index in range(1, MAX_PAGES + 1):
+        rows, more = api.page(f"{path}{separator}per_page=100&page={index}")
+        require(bool(rows) or (index == 1 and not more), "Incomplete review listing")
+        yield from rows
+        if not more:
+            return
+    raise EvidenceError("Too many review pages")
+
+
+def _existing_pr(api: GitHub, base: str) -> str | None:
     head = f"{REPOSITORY.split('/')[0]}:{BRANCH}"
     pulls, _ = api.page(f"{API}/pulls?state=all&head={quote(head, safe='')}&per_page=1")
-    if not pulls:
-        return None
-    number = int(str(pulls[0]["number"]))
-    return f"https://github.com/{REPOSITORY}/pull/{number}"
+    link = f"https://github.com/{REPOSITORY}/pull/"
+    if pulls:
+        return link + str(int(str(pulls[0]["number"])))
+    # A maintainer or fork may already have proposed the import on another
+    # branch. Defer to any open adapter manifest review, regardless of title.
+    for pull in _items(api, f"{API}/pulls?state=open&base={quote(base, safe='')}"):
+        number = int(str(pull["number"]))
+        files = _items(api, f"{API}/pulls/{number}/files")
+        for count, entry in enumerate(files, 1):
+            if entry["filename"] == "adapters/farwake/Cargo.toml":
+                return f"{link}{number}"
+            require(count < 3000, "PR file listing may be truncated")
+    return None
 
 
 def _ensure_branch(api: GitHub, base: str, tree: str, title: str) -> str:
@@ -70,7 +102,7 @@ def propose(api: GitHub, release: Release, files: dict[str, str]) -> None:
     require(os.environ["GITHUB_REF"] == f"refs/heads/{base}", "Not the default ref")
     require(os.environ["GITHUB_EVENT_NAME"] in {"schedule", "workflow_dispatch"}, "Wrong event")
     require(base != BRANCH and _ref(api, base) == start, "Default branch changed")
-    if url := _existing_pr(api):
+    if url := _existing_pr(api, base):
         print(f"Prior review exists at {url}. No branch changes.")
         return
     commit = api.object(f"{API}/git/commits/{start}")
@@ -104,4 +136,5 @@ def propose(api: GitHub, release: Release, files: dict[str, str]) -> None:
     except WriteDenied:
         print(instructions(base))
         raise
+    require(result["draft"] is True, "Expected GitHub to create a draft")
     print(f"Opened draft https://github.com/{REPOSITORY}/pull/{int(str(result['number']))}")

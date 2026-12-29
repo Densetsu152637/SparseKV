@@ -26,19 +26,11 @@ from farwake_release import (
 )
 
 ADAPTER = Path("adapters/farwake")
-SMOKE = """
+EXPORT = """
 /// The released ECS, exposed only by this adapter.
-///
-/// ```
-/// use sparsekv_farwake::ecs::Kernel;
-///
-/// let mut kernel = Kernel::new()?;
-/// let entity = kernel.spawn()?;
-/// assert!(kernel.is_alive(entity));
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
 pub use farwake_ecs as ecs;
 """
+WITNESS = {"name": "released_kernel", "path": "checks/kernel.rs"}
 
 
 @dataclass(frozen=True)
@@ -74,8 +66,11 @@ class Adapter:
         """Validate direct dependency and matching lock, or require a clean scaffold."""
         manifest = tomllib.loads(self.manifest)
         allowed = {"package", "workspace", "dependencies", "lints"}
-        require(set(manifest) == allowed and manifest["workspace"] == {}, "Unexpected workspace")
         dependencies = manifest["dependencies"]
+        if CRATE in dependencies:
+            allowed.add("test")
+            require(manifest.get("test") == [WITNESS], "Missing independent Kernel test")
+        require(set(manifest) == allowed and manifest["workspace"] == {}, "Unexpected workspace")
         require(dependencies["sparsekv"] == {"path": "../.."}, "Wrong core dependency")
         lock = tomllib.loads(self.lock)
         require(lock["version"] == 4, "Expected a Cargo v4 lock")
@@ -94,7 +89,7 @@ class Adapter:
             raise EvidenceError("Invalid manifest tag")
         precedence(tag)
         require(len(dependencies) == 2 and spec == {"git": GIT, "tag": tag}, "Wrong Git pin")
-        require(len(crates) == 1 and SMOKE in self.library, "Missing ECS lock or smoke test")
+        require(len(crates) == 1 and EXPORT in self.library, "Missing ECS lock or export")
         package = crates[0]
         pin = Release(tag, sha(package["source"].rpartition("#")[2]), package["version"])
         require(package["source"] == pin.source, "Wrong lock source or tag")
@@ -105,13 +100,16 @@ class Adapter:
         previous = self.pin()
         if previous is None:
             manifest = self.manifest + f'{CRATE} = {{ git = "{GIT}", tag = "{release.tag}" }}\n'
+            manifest += (
+                f'\n[[test]]\nname = "{WITNESS["name"]}"\npath = "{WITNESS["path"]}"\n'
+            )
             entry = (
                 f'[[package]]\nname = "{CRATE}"\nversion = "{release.version}"\n'
                 f'source = "{release.source}"\n\n'
             )
             lock = self.lock.replace("[[package]]", entry + "[[package]]", 1)
             lock = lock.replace(' "sparsekv",', ' "farwake-ecs",\n "sparsekv",', 1)
-            result = Adapter(manifest, lock, self.library + SMOKE)
+            result = Adapter(manifest, lock, self.library + EXPORT)
         else:
             require(precedence(release.tag) > precedence(previous.tag), "Not an upgrade")
             manifest = self.manifest.replace(f'tag = "{previous.tag}"', f'tag = "{release.tag}"')
@@ -124,23 +122,25 @@ class Adapter:
         return result
 
 
-def verify(api: GitHub, candidate: Adapter, base: Adapter | None) -> None:
-    """Reject unverified pins, same-version retargets, removals and downgrades."""
+def verify(api: GitHub, candidate: Adapter, base: Adapter | None) -> Release | None:
+    """Return the verified pin, rejecting removals, retargets and downgrades."""
     current = candidate.pin()
     old = base.pin() if base else None
     if current is None:
         require(old is None, "Cannot silently remove the Farwake import")
-        return
+        return None
     if current == old:
         expected = published(api, current.tag)
     else:
         if old:
             require(precedence(current.tag) > precedence(old.tag), "Not a release upgrade")
+            require(published(api, old.tag) == old, "Base pin is no longer verified")
         # Dependabot normally keeps an existing stable pin on the stable channel.
         stable = bool(old and precedence(old.tag)[3] and precedence(current.tag)[3])
         expected = latest(api, stable_only=stable)
     require(current == expected, "Pin must match the published tag, crate and commit")
     print(f"Verified {current.tag} at {current.commit}")
+    return current
 
 
 def _report(message: str) -> None:
@@ -200,7 +200,9 @@ def _main() -> None:
             require((args.base / "Cargo.toml").is_file(), "Missing PR base")
             if (args.base / ADAPTER).exists():
                 base = Adapter.read(args.base / ADAPTER)
-        verify(api, adapter, base)
+        if verify(api, adapter, base) and (output := os.getenv("GITHUB_OUTPUT")):
+            with Path(output).open("a", encoding="ascii") as stream:
+                print("pinned=true", file=stream)
     else:
         _plan(api, adapter, args.mode)
 

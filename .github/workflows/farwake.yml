@@ -46,6 +46,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: python3 -B scripts/test_farwake.py -v
       - name: Verify proposed manifest and lock
+        id: verify
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,9 +66,28 @@ jobs:
           cmp "$RUNNER_TEMP/expected.lock" adapters/farwake/Cargo.lock
       - name: Build the isolated adapter and exercise its public imports
         if: github.event_name == 'pull_request' || steps.scan.outputs.digest != ''
+        shell: bash
         run: |
           cargo fmt --manifest-path adapters/farwake/Cargo.toml --check
-          cargo test --locked --manifest-path adapters/farwake/Cargo.toml --doc
+          cargo test --locked --manifest-path adapters/farwake/Cargo.toml --doc | tee "$RUNNER_TEMP/docs.log"
+          grep -Eq '^test result: ok\. [1-9][0-9]* passed;' "$RUNNER_TEMP/docs.log"
+      - name: Exercise the released Kernel through the adapter
+        if: steps.verify.outputs.pinned == 'true' || steps.scan.outputs.digest != ''
+        shell: bash
+        run: |
+          manifest=adapters/farwake/Cargo.toml
+          cargo test --locked --manifest-path "$manifest" --test released_kernel -- --exact exported_kernel | tee "$RUNNER_TEMP/kernel.log"
+          grep -Fx 'test exported_kernel ... ok' "$RUNNER_TEMP/kernel.log"
+          # The same external consumer must fail if the re-export is disabled.
+          source_file=adapters/farwake/src/lib.rs
+          cp "$source_file" "$RUNNER_TEMP/adapter.rs"
+          trap 'cp "$RUNNER_TEMP/adapter.rs" "$source_file"' EXIT
+          sed -i '/^pub use farwake_ecs as ecs;$/i #[cfg(any())]' "$source_file"
+          if cargo test --locked --manifest-path "$manifest" --test released_kernel --no-run > "$RUNNER_TEMP/disabled.log" 2>&1; then
+            echo 'Kernel consumer compiled without the adapter export'
+            exit 1
+          fi
+          grep -F 'unresolved import `sparsekv_farwake::ecs`' "$RUNNER_TEMP/disabled.log"
 
   propose:
     needs: check

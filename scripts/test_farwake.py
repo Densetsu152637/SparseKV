@@ -192,6 +192,22 @@ class ReleaseFixture(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, "upgrade"):
             verify(self.api, moved, imported)
 
+    def test_upgrade_requires_original_release_to_remain_published_and_pinned(self) -> None:
+        old = self._add("v1.0.0")
+        base = SCAFFOLD.imported(old)
+        candidate = base.imported(self._add("v1.1.0"))
+        verify(self.api, candidate, base)
+        ref = f"{REPO}/git/ref/tags/{old.tag}"
+        moved = {"ref": f"refs/tags/{old.tag}", "object": {"type": "commit", "sha": HEAD}}
+        commit = {"sha": HEAD, "tree": {"sha": f"{11:040x}"}}
+        changes = {ref: moved, f"{REPO}/git/commits/{HEAD}": commit}
+        with patch.dict(self.objects, changes), self.assertRaisesRegex(EvidenceError, "Base pin"):
+            verify(self.api, candidate, base)
+        url = f"{REPO}/releases/tags/{old.tag}"
+        with patch.dict(self.objects, {url: {**_release(old.tag), "draft": True}}):
+            with self.assertRaisesRegex(EvidenceError, "no matching published release"):
+                verify(self.api, candidate, base)
+
     def test_reject_wrong_git_lock_or_package_version(self) -> None:
         release = self._add("v1.2.3")
         imported = SCAFFOLD.imported(release)
@@ -202,6 +218,7 @@ class ReleaseFixture(unittest.TestCase):
             replace(imported, lock=imported.lock.replace("tag=v1.2.3", "tag=v1.2.2")),
             replace(imported, lock=imported.lock.replace('"1.2.3"', '"1.2.2"')),
             replace(imported, library=SCAFFOLD.library),
+            replace(imported, manifest=imported.manifest.split("[[test]]")[0]),
             replace(imported, lock=SCAFFOLD.lock),
         ):
             with self.subTest(lock=bad.lock), self.assertRaises(EvidenceError):
@@ -246,7 +263,7 @@ class ReleaseFixture(unittest.TestCase):
             imported = Adapter.read(ADAPTER)
             self.assertEqual(imported.pin(), release)
             self.assertIn("pub use farwake_ecs as ecs;", imported.library)
-            self.assertIn("Kernel::new()", imported.library)
+            self.assertIn('path = "checks/kernel.rs"', imported.manifest)
             self.assertFalse(Path("Cargo.lock").exists())
             self.assertFalse(Path("service/Cargo.lock").exists())
             _plan(self.api, imported, "prepare")
@@ -264,6 +281,7 @@ class ProposalFixture(unittest.TestCase):
         self.changes = SCAFFOLD.imported(self.release).files()
         self.branch = False
         self.pull = False
+        self.alternate = False
         self.denied = ""
         self.tree = TREE
         self.writes: list[str] = []
@@ -302,11 +320,17 @@ class ProposalFixture(unittest.TestCase):
             self.assertTrue(data["draft"])
             self.assertEqual(data["head"], BRANCH)
             self.pull = True
-            return {"number": 42}, False
+            return {"number": 42, "draft": True}, False
         if endpoint == "/git/ref/heads/main":
             return {"ref": "refs/heads/main", "object": {"sha": BASE}}, False
-        if endpoint.startswith("/pulls?"):
+        if endpoint.startswith("/pulls?state=all&head="):
             return [{"number": 42}] if self.pull else [], False
+        if endpoint.startswith("/pulls?state=open&base=main"):
+            return [{"number": 73}] if self.alternate else [], False
+        if endpoint.startswith("/pulls/73/files?"):
+            if endpoint.endswith("&page=1"):
+                return [{"filename": "README.md"}], True
+            return [{"filename": "adapters/farwake/Cargo.toml"}], False
         if endpoint == f"/git/commits/{BASE}":
             return {"sha": BASE, "tree": {"sha": BASE}}, False
         ref = {"ref": REF, "object": {"sha": HEAD}}
@@ -324,6 +348,7 @@ class ProposalFixture(unittest.TestCase):
                 propose(GitHub(), self.release, self.changes)
             self.assertIn("prepare", log.getvalue())
             self.assertIn(f"/compare/main...{BRANCH}", log.getvalue())
+            self.assertIn(f"gh pr create --draft --head {BRANCH}", log.getvalue())
         self.denied = ""
         propose(GitHub(), self.release, self.changes)
         writes = self.writes.copy()
@@ -331,6 +356,14 @@ class ProposalFixture(unittest.TestCase):
         self.assertEqual(writes.count("/git/refs"), 1)
         self.assertEqual(writes, self.writes)
         self.assertTrue(self.pull)
+
+    def test_equivalent_open_review_from_another_branch_blocks_writes(self) -> None:
+        self.alternate = True
+        with redirect_stdout(io.StringIO()) as log:
+            propose(GitHub(), self.release, self.changes)
+            propose(GitHub(), self.release, self.changes)
+        self.assertEqual(log.getvalue().count("/pull/73"), 2)
+        self.assertEqual(self.writes, [])
 
     def test_wrong_ref_and_existing_unrelated_branch(self) -> None:
         with patch.dict(os.environ, {"GITHUB_REF": "refs/heads/other"}):
