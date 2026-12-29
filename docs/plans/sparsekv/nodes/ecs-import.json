@@ -1,0 +1,55 @@
+{
+  "acceptance": [
+    {
+      "done": false,
+      "origin": "ECS-IMPORT",
+      "text": "The Cargo Dependabot entry targets the adapter package and the exact farwake-ecs dependency. Ordinary core and service builds remain independent of engine downloads."
+    },
+    {
+      "done": false,
+      "origin": "ECS-IMPORT",
+      "text": "Fixtures cover no eligible crate, legacy facade only, unpublished tag, draft, newest compatible version, annotated tag, moved tag, stale and duplicate proposals. No unpublished fallback or branch-head dependency is generated."
+    },
+    {
+      "done": false,
+      "origin": "ECS-IMPORT",
+      "text": "An eligible release yields a compilable reviewed Cargo dependency and lock with the release commit. Validation rejects a different source or revision and still works without a release. A missing upstream release is visible."
+    },
+    {
+      "done": false,
+      "origin": "ECS-IMPORT",
+      "text": "The updater has only the permissions needed for a review branch and PR. A restricted repository gets clear recovery instructions. The updater never merges, enables settings or runs upstream code with write privileges."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "KV-02"
+  ],
+  "forest": "F-ECS-IMPORT",
+  "group": "Service",
+  "id": "ECS-IMPORT",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Use the actual farwake-ecs crate from a published Densetsu152637/Farwake-Engine release. The older engine-ecs facade and development branches are ineligible. Keep the adapter separate so ordinary clients never download the engine. Check weekly, offer a manual check, review the first release import, and let native Cargo Dependabot propose later version tags. Validate proposed locks against a published release. Keep private keys, privileged builds, settings changes and automatic merges out. The package import does not approve ECS-00 storage behavior.",
+  "paths": [
+    ".github/dependabot.yml",
+    ".github/workflows/farwake.yml",
+    "adapters/farwake/Cargo.lock",
+    "adapters/farwake/Cargo.toml",
+    "adapters/farwake/src/lib.rs",
+    "docs/farwake.md",
+    "scripts/farwake.py",
+    "scripts/test_farwake.py"
+  ],
+  "prs": [],
+  "repos": [
+    "Densetsu152637/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Upstream release selection and limited update branch permissions.",
+  "size": "large",
+  "status": "pending",
+  "title": "Track published Farwake ECS versions with Cargo and Dependabot",
+  "tree": "ECS-IMPORT"
+}

@@ -20,6 +20,12 @@
       "title": "Verify optional indexes and regrouping across ECS runtimes"
     },
     {
+      "id": "F-ECS-IMPORT",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Track published Farwake ECS versions with Cargo and Dependabot"
+    },
+    {
       "id": "F-HTTP-API",
       "pinned": false,
       "repo": "Densetsu152637/SparseKV",
@@ -274,6 +280,12 @@
       "note": "added forest F-TRAIN-01 with TRAIN-01",
       "op": "forest-add",
       "rev": 18
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-ECS-IMPORT with ECS-IMPORT",
+      "op": "forest-add",
+      "rev": 19
     }
   ],
   "schema": 3,

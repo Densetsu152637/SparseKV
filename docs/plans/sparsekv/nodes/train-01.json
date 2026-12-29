@@ -19,6 +19,7 @@
   "aliases": [],
   "blockedReason": "",
   "depends": [
+    "ECS-IMPORT",
     "WS-API"
   ],
   "forest": "F-TRAIN-01",
