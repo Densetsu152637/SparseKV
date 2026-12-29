@@ -39,6 +39,6 @@
   "security": false,
   "securityReason": "",
   "size": null,
-  "status": "pending",
+  "status": "in progress",
   "title": "Verify the minimum Farwake ECS storage contract"
 }
