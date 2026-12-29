@@ -48,6 +48,44 @@ fn in_flight_tenant_shard_and_overall_caps_recover_after_cancellation() {
 }
 
 #[test]
+fn borrowed_and_detached_work_share_all_counters_and_release_on_drop() {
+    let gate = Arc::new(Admission::new(router(3), capacity(1, 1, 2)));
+    let permit = gate.clone().acquire_owned(tenant(1), 0).unwrap();
+    let (send, recv) = mpsc::channel();
+    let worker = thread::spawn(move || {
+        let _permit = permit;
+        recv.recv_timeout(Duration::from_secs(10)).unwrap();
+    });
+    assert_eq!(gate.acquire(tenant(1), 1).err(), Some(Fault::Capacity));
+    assert_eq!(gate.acquire(tenant(2), 0).err(), Some(Fault::Capacity));
+    let second = gate.acquire(tenant(2), 1).unwrap();
+    for (id, shard, fault) in [
+        (2, 2, Fault::Capacity),
+        (3, 1, Fault::Capacity),
+        (3, 2, Fault::Capacity),
+        (3, 3, Fault::Placement),
+    ] {
+        assert_eq!(
+            gate.clone().acquire_owned(tenant(id), shard).err(),
+            Some(fault)
+        );
+        assert_eq!(gate.in_flight(), 2);
+        assert_eq!(gate.tracked_tenants(), Ok(2));
+    }
+    drop(second);
+    send.send(()).unwrap();
+    worker.join().unwrap();
+    assert_eq!(gate.in_flight(), 0);
+    assert_eq!(gate.tracked_tenants(), Ok(0));
+    let held = gate.clone().acquire_owned(tenant(3), 2).unwrap();
+    let weak = Arc::downgrade(&gate);
+    drop(gate);
+    assert!(weak.upgrade().is_some());
+    drop(held);
+    assert!(weak.upgrade().is_none());
+}
+
+#[test]
 fn cold_shard_commits_before_we_release_the_blocked_hot_participant() {
     let cluster = Cluster::bounded(2, capacity(2, 1, 2), capacity(8, 8, 16));
     let alice = tenant(1);

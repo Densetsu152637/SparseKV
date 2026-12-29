@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use super::{Fault, Router, Tenant};
 
@@ -55,6 +55,31 @@ impl Admission {
     /// Acquire before queuing or dispatch. Use the trusted tenant and rederived
     /// shard. A full budget rejects without queuing or retaining a tenant slot.
     pub fn acquire(&self, tenant: Tenant, shard: u16) -> Result<Permit<'_>, Fault> {
+        self.reserve_slot(tenant, shard)?;
+        Ok(Permit {
+            gate: Gate::Borrowed(self),
+            tenant,
+            shard,
+        })
+    }
+
+    /// Admit before queuing on a detached worker. The returned permit keeps
+    /// this gate alive and occupies exactly the same counters as [Self::acquire].
+    /// Invalid shards and exhausted quotas fail without retaining a slot.
+    pub fn acquire_owned(
+        self: Arc<Self>,
+        tenant: Tenant,
+        shard: u16,
+    ) -> Result<Permit<'static>, Fault> {
+        self.reserve_slot(tenant, shard)?;
+        Ok(Permit {
+            gate: Gate::Shared(self),
+            tenant,
+            shard,
+        })
+    }
+
+    fn reserve_slot(&self, tenant: Tenant, shard: u16) -> Result<(), Fault> {
         let shard = self
             .shards
             .get(usize::from(shard))
@@ -71,12 +96,7 @@ impl Admission {
             return Err(error);
         }
         tenants.insert(tenant, count + 1);
-        Ok(Permit {
-            tenant,
-            stripe,
-            shard,
-            total: &self.total,
-        })
+        Ok(())
     }
 
     /// Number of outstanding work slots, including work being admitted.
@@ -97,25 +117,31 @@ impl Admission {
 /// A transport disconnect must leave it with work that is still executing.
 #[must_use]
 pub struct Permit<'a> {
+    gate: Gate<'a>,
     tenant: Tenant,
-    stripe: &'a Mutex<HashMap<Tenant, usize>>,
-    shard: &'a AtomicUsize,
-    total: &'a AtomicUsize,
+    shard: u16,
+}
+
+enum Gate<'a> {
+    Borrowed(&'a Admission),
+    Shared(Arc<Admission>),
 }
 
 impl Drop for Permit<'_> {
     fn drop(&mut self) {
-        let mut tenants = self
-            .stripe
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
+        let gate = match &self.gate {
+            Gate::Borrowed(gate) => *gate,
+            Gate::Shared(gate) => gate.as_ref(),
+        };
+        let stripe = &gate.tenants[gate.hash.hash_one(self.tenant) as usize % STRIPES];
+        let mut tenants = stripe.lock().unwrap_or_else(|error| error.into_inner());
         if let Some(count) = tenants.get_mut(&self.tenant) {
             *count -= 1;
             if *count == 0 {
                 tenants.remove(&self.tenant);
             }
         }
-        self.shard.fetch_sub(1, Ordering::Relaxed);
-        self.total.fetch_sub(1, Ordering::Relaxed);
+        gate.shards[usize::from(self.shard)].fetch_sub(1, Ordering::Relaxed);
+        gate.total.fetch_sub(1, Ordering::Relaxed);
     }
 }
