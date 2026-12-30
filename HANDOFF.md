@@ -10,15 +10,9 @@ The independent [service library](service/Cargo.toml) accepts an injected backen
 
 ## Checks to run
 
-From the repository root, use a cached Rust 2024 toolchain and locked dependencies. Record the tested revision, selected targets and outcomes. These runtime checks remain unverified here.
+Follow the [verification guide](docs/verification.md) for the two locked builds, lint and formatting checks, consumer tests and rustdoc examples. Record the tested revision, selected targets and outcomes. The [candidate changes](changelog.d/contracts.md) describe the scope of the review.
 
-```sh
-cargo test --locked --offline
-cargo test --manifest-path service/Cargo.toml --locked --offline --test http --test websocket
-cargo test --manifest-path service/Cargo.toml --locked --offline --doc
-```
-
-The [shared trace](tests/common/trace.rs) checks expiry, replacement, deletion and rejected writes. The [loopback fixtures](service/tests/common/mod.rs) let each client exercise the same independent store, plan and source. The [stream tests](service/tests/websocket.rs) include bounded transfers, cancellation and late settlement. A successful fixture run establishes only the exercised adapter behavior.
+The [shared trace](tests/common/trace.rs) checks expiry, replacement, deletion and rejected writes. The [loopback fixtures](service/tests/common/mod.rs) let each client exercise the same independent store, plan and source. The [stream tests](service/tests/websocket.rs) include bounded transfers, cancellation and late settlement. The [cluster suite](service/tests/cluster.rs) compares the embedded and network paths against a shared authority. A successful fixture run establishes only the exercised adapter behavior.
 
 ## Remaining engine and packaging checks
 

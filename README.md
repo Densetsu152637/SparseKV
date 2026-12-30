@@ -11,11 +11,8 @@ Use SparseKV to read, replace and delete binary values by key. Writes can requir
 
 ## Verify an adapter
 
-Replay the [shared key trace](tests/common/trace.rs) with a controlled clock. The [HTTP client](service/tests/http.rs) and [WebSocket client](service/tests/websocket/client.rs) exercise the same store fixtures. Run the following commands from the repository root with the locked packages cached. Runtime results for this revision remain unverified.
+Replay the [shared key trace](tests/common/trace.rs) with a controlled clock. The [HTTP client](service/tests/http.rs) and [WebSocket client](service/tests/websocket/client.rs) exercise the same store fixtures. Follow the [verification guide](docs/verification.md) to run the embedded, service and cluster checks from a clean checkout.
 
-```sh
-cargo test --locked --offline
-cargo test --manifest-path service/Cargo.toml --locked --offline --test http --test websocket --test cluster
-```
+See the [0.1.0 candidate changes](changelog.d/contracts.md) for the public interfaces and remaining storage work.
 
 For engine integration and the remaining deployment decisions, see the [handoff](HANDOFF.md), [roadmap](ROADMAP.md) and [feature plan](docs/plans/sparsekv/plan.json).

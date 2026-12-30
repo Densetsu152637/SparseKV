@@ -1,0 +1,78 @@
+name: SparseKV contracts
+
+"on":
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  embedded:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the standalone crate
+        run: |
+          set -euo pipefail
+          cargo fmt --check
+          cargo tree --locked --all-features --target all --depth 1 | tee "$RUNNER_TEMP/tree.log"
+          if [[ $(wc -l < "$RUNNER_TEMP/tree.log") -ne 1 ]]; then
+            printf 'Expected sparsekv with no dependencies, including test dependencies.\n' >&2
+            exit 1
+          fi
+          cargo build --locked --lib
+          cargo clippy --locked --all-targets
+      - name: Run unit tests and all embedded consumers
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/embedded.log"
+          cargo test --locked --lib --tests -- --format pretty | tee "$log"
+          grep -Fx 'test replay_frozen_trace ... ok' "$log"
+          grep -Fx 'test only_reassigned_keys_move_and_uniform_skew_is_reported_separately ... ok' "$log"
+      - name: Build and exercise library documentation
+        run: |
+          set -euo pipefail
+          cargo doc --locked --no-deps
+          cargo test --locked --doc | tee "$RUNNER_TEMP/docs.log"
+          grep -E '^test result: ok\. [1-9][0-9]* passed;' "$RUNNER_TEMP/docs.log"
+
+  service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the separate service crate
+        run: |
+          set -euo pipefail
+          cargo fmt --manifest-path service/Cargo.toml --check
+          cargo build --manifest-path service/Cargo.toml --locked --lib
+          cargo clippy --manifest-path service/Cargo.toml --locked --all-targets
+      - name: Exercise HTTP, WebSocket and cluster dispatch over loopback
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/service.log"
+          cargo test --manifest-path service/Cargo.toml --locked --lib \
+            --test http --test websocket --test cluster -- --format pretty --test-threads=1 | tee "$log"
+          grep -Fx 'test loopback_replays_the_public_key_trace ... ok' "$log"
+          grep -Fx 'test same_key_trace_on_one_authenticated_connection ... ok' "$log"
+          grep -Fx 'test binary_records_and_both_cache_modes_agree_across_three_entry_points ... ok' "$log"
+      - name: Build and exercise service documentation
+        run: |
+          set -euo pipefail
+          cargo doc --manifest-path service/Cargo.toml --locked --no-deps
+          cargo test --manifest-path service/Cargo.toml --locked --doc | tee "$RUNNER_TEMP/docs.log"
+          grep -E '^test result: ok\. [1-9][0-9]* passed;' "$RUNNER_TEMP/docs.log"
