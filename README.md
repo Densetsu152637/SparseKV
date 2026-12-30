@@ -13,6 +13,6 @@ Use SparseKV to read, replace and delete binary values by key. Writes can requir
 
 Replay the [shared key trace](tests/common/trace.rs) with a controlled clock. The [HTTP client](service/tests/http.rs) and [WebSocket client](service/tests/websocket/client.rs) exercise the same store fixtures. Follow the [verification guide](docs/verification.md) to run the embedded, service and cluster checks from a clean checkout.
 
-See the [0.1.0 candidate changes](changelog.d/contracts.md) for the public interfaces and remaining storage work.
+See the [0.1.0 candidate changes](CHANGELOG-0.1.md) for the public interfaces and remaining storage work.
 
 For engine integration and the remaining deployment decisions, see the [handoff](HANDOFF.md), [roadmap](ROADMAP.md) and [feature plan](docs/plans/sparsekv/plan.json).

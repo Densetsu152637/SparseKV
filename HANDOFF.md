@@ -10,7 +10,7 @@ The independent [service library](service/Cargo.toml) accepts an injected backen
 
 ## Checks to run
 
-Follow the [verification guide](docs/verification.md) for the two locked builds, lint and formatting checks, consumer tests and rustdoc examples. Record the tested revision, selected targets and outcomes. The [candidate changes](changelog.d/contracts.md) describe the scope of the review.
+Follow the [verification guide](docs/verification.md) for the two locked builds, lint and formatting checks, consumer tests and rustdoc examples. Record the tested revision, selected targets and outcomes. The [candidate changes](CHANGELOG-0.1.md) describe the scope of the review.
 
 The [shared trace](tests/common/trace.rs) checks expiry, replacement, deletion and rejected writes. The [loopback fixtures](service/tests/common/mod.rs) let each client exercise the same independent store, plan and source. The [stream tests](service/tests/websocket.rs) include bounded transfers, cancellation and late settlement. The [cluster suite](service/tests/cluster.rs) compares the embedded and network paths against a shared authority. A successful fixture run establishes only the exercised adapter behavior.
 
