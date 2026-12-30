@@ -32,10 +32,10 @@
   "notes": "Prepare a single source release train covering the entire public contract. Keep the root crate publish flag false, update its description and repository, and test both locks in one Linux pull request workflow with read-only permissions. Keep the ordinary consumer build and optional transport checks separate. Run formatting, locked consumer and service tests, documentation checks and bounded loopback integration. Record how to replay them and what still requires a live engine. No release tag, registry publication, external service, or invented licensing decision. Preserve the public train as one combined review.\n332b6c3e31c704aaa070893bcd6e75cf8ee573be integrated in release/0.1.0. At 08a7f41b the locked library and service passed 187 tests including 11 documentation examples. The library dependency tree contains one package. Both formatting checks passed. Exercised all six CI scripts with 27 positive and negative controls. Hosted runs remain a separate merge gate. This candidate covers source distribution only.",
   "paths": [
     ".github/workflows/contracts.yml",
+    "CHANGELOG-0.1.md",
     "Cargo.toml",
     "HANDOFF.md",
     "README.md",
-    "changelog.d/contracts.md",
     "docs/verification.md"
   ],
   "prs": [],
