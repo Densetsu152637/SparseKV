@@ -33,6 +33,8 @@
   "paths": [
     ".github/workflows/contracts.yml",
     "Cargo.toml",
+    "HANDOFF.md",
+    "README.md",
     "changelog.d/contracts.md",
     "docs/verification.md"
   ],
@@ -43,7 +45,7 @@
   "security": false,
   "securityReason": "",
   "size": "few-medium",
-  "status": "pending",
+  "status": "in progress",
   "title": "Check the embedded crate and optional service as one release candidate",
   "tree": "TRAIN-01"
 }
