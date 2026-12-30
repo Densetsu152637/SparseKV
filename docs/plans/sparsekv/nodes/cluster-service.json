@@ -1,0 +1,67 @@
+{
+  "acceptance": [
+    {
+      "done": true,
+      "origin": "CLUSTER-SERVICE",
+      "text": "Real HTTP and WebSocket requests on one injected cluster agree with embedded results over binary keys, typed point reads and both cache modes. A caller cannot pick a different tenant. Legacy local mode remains usable."
+    },
+    {
+      "done": true,
+      "origin": "CLUSTER-SERVICE",
+      "text": "Exercise stale owners during dispatch and lost acknowledgements before and after commit. Raw and external effects, revisions and expiry remain single on handoff. Transport retries preserve logical IDs, refuse changed bytes and expired receipts, and never serve unresolved keys or mislabel ambiguity as a definite refusal."
+    },
+    {
+      "done": true,
+      "origin": "CLUSTER-SERVICE",
+      "text": "Hold one hot shard saturated and prove progress for an independent tenant before release. Churn identities beyond bounded admission. A disconnected stream releases transport capacity but an unresolved source stays fenced. Reject cross-shard plans with no partial rows."
+    },
+    {
+      "done": true,
+      "origin": "CLUSTER-SERVICE",
+      "text": "Document a reproducible distribution and parallel-progress experiment and its limits, required external ownership guarantees, scale-up and rollback steps and separation from future real multi-host throughput tests."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "CLUSTER-API",
+    "WS-API"
+  ],
+  "forest": "F-CLUSTER-SERVICE",
+  "group": "Service",
+  "id": "CLUSTER-SERVICE",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Plug the cluster router into the shared dispatcher, with the same private loopback boundary and independent local mode. Authentication rather than an arbitrary message determines tenant. Separate transport correlation from logical mutation identity. Admit independently per tenant and shard. Reuse one bounded codec; do not expose replication or administration over the client protocol. Use an injected multi-owner fixture, no production consensus or engine. Coordinate failed-over reads and writes through the authority contract.\n1a614e702c6a9f5969c15e58395c836529ec6b1f integrated in release/0.1.0. Integrated at 416ddaba. All 34 embedded cluster checks and the service suite passed with the injected authority. The final 16 transport cluster cases passed three consecutive times, including independent shard progress, disconnect fencing, both cache modes, stale routing and bounded plan expiry. Real deployment and multi-host capacity measurements remain separate.",
+  "paths": [
+    "README.md",
+    "docs/cluster-service.md",
+    "service/src/cluster.rs",
+    "service/src/cluster/command.rs",
+    "service/src/dispatch.rs",
+    "service/src/dispatch/cache.rs",
+    "service/src/dispatch/leases.rs",
+    "service/src/dispatch/scripts.rs",
+    "service/src/lib.rs",
+    "service/src/protocol.rs",
+    "service/src/protocol/decode.rs",
+    "service/tests/cluster.rs",
+    "service/tests/cluster/model.rs",
+    "service/tests/cluster/progress.rs",
+    "service/tests/cluster/replay.rs",
+    "service/tests/cluster/sql.rs",
+    "service/tests/cluster/wire.rs",
+    "src/cluster/admission.rs",
+    "tests/cluster/admission.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "Densetsu152637/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Broker authentication must bind each request to the correct tenant, shard and ownership epoch.",
+  "size": "large",
+  "status": "done",
+  "title": "Exercise clustered point operations through both service adapters",
+  "tree": "CLUSTER-SERVICE"
+}

@@ -1,15 +1,18 @@
 # SparseKV
 
-SparseKV is a planned in-memory key/value database for Rust applications, game servers and cloud services. Farwake ECS archetypes will hold the records. SparseKV will provide atomic key operations and prepared SQL scripts for frequent reads and metrics. Farwake ECS will remain SQL-free.
+Use SparseKV to read, replace and delete binary values by key. Writes can require a matching revision and set an expiry. The [Rust crate](Cargo.toml) has no third-party dependencies. Supply a store that implements [`Kv`](src/lib.rs). The repository includes test stores and coordination logic. The released ECS storage engine is still pending.
 
-**Current state** — The [crate](Cargo.toml) contains an [empty library](src/lib.rs) with no dependencies. There is no database API, ECS integration, SQL engine or runnable service yet.
+## Choose an integration
 
-The design offers two ways to use the same backend. Rust callers will embed it directly without Docker, a network connection or a required async runtime. A separate Dockerfile will package the backend as a private microservice.
+- **Embed the crate.** Start with the [conditional update example](src/lib.rs) and [key semantics](docs/semantics.md). Use the [typed catalog](docs/catalog.md) with [prepared reads](docs/read-api.md) and [keyed SQL](docs/sql.md) over your own source.
+- **Coordinate a cache.** Use [write-aside](docs/cache.md) when your application owns the authoritative write, or write-through when SparseKV calls an injected source. Keep raw and cache stores separate. The [routing contract](docs/clustering.md) describes the ownership guarantees a distributed adapter must supply.
+- **Route point operations across owners.** Supply a [cluster authority](docs/cluster-service.md) to share authenticated, bounded dispatch across embedded calls, HTTP and WebSocket. The adapter requires an external issuer and fenced participants for writes. The included multi-owner fixture runs only in tests.
+- **Serve trusted local clients.** The optional [service crate](service/Cargo.toml) exposes [HTTP requests](docs/http.md) and [WebSocket transfers](docs/websocket.md) on one authenticated loopback listener. Only an explicit `Server::bind` starts it. Both interfaces use the same dispatcher, binary operations and error codes.
 
-## Where to start
+## Verify an adapter
 
-- Read the [roadmap](ROADMAP.md) for the storage design, milestones and decisions reserved for the owner.
-- Follow the [implementation handoff](HANDOFF.md) to start the first Rust contract without an ECS dependency.
-- Inspect the [feature plan](docs/plans/sparsekv/plan.json) and its [acceptance checks](docs/plans/sparsekv/nodes/) for dependencies and progress.
+Replay the [shared key trace](tests/common/trace.rs) with a controlled clock. The [HTTP client](service/tests/http.rs) and [WebSocket client](service/tests/websocket/client.rs) exercise the same store fixtures. Follow the [verification guide](docs/verification.md) to run the embedded, service and cluster checks from a clean checkout.
 
-To inspect the crate from the repository root without building it, run `cargo metadata --locked --offline --no-deps --format-version 1`.
+See the [0.1.0 candidate changes](CHANGELOG-0.1.md) for the public interfaces and remaining storage work.
+
+For engine integration and the remaining deployment decisions, see the [handoff](HANDOFF.md), [roadmap](ROADMAP.md) and [feature plan](docs/plans/sparsekv/plan.json).

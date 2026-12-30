@@ -1,0 +1,51 @@
+{
+  "acceptance": [
+    {
+      "done": true,
+      "origin": "TRAIN-01",
+      "text": "The public Rust package points to the correct source repository. The locked standalone build and consumer tests use only the library and standard library, independent of service compilation."
+    },
+    {
+      "done": true,
+      "origin": "TRAIN-01",
+      "text": "A read-only pull request check covers the library and separate service manifest, verifies rustdoc examples and runs the real HTTP and WebSocket integration suite. A failed check fails the job."
+    },
+    {
+      "done": true,
+      "origin": "TRAIN-01",
+      "text": "The operator can repeat the checks from a clean checkout using documented commands. The changelog distinguishes public API readiness from the separate storage and SQL engine work."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "CLUSTER-SERVICE",
+    "ECS-IMPORT",
+    "ECS-READ",
+    "WS-API"
+  ],
+  "forest": "F-TRAIN-01",
+  "group": "Service",
+  "id": "TRAIN-01",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Prepare a single source release train covering the entire public contract. Keep the root crate publish flag false, update its description and repository, and test both locks in one Linux pull request workflow with read-only permissions. Keep the ordinary consumer build and optional transport checks separate. Run formatting, locked consumer and service tests, documentation checks and bounded loopback integration. Record how to replay them and what still requires a live engine. No release tag, registry publication, external service, or invented licensing decision. Preserve the public train as one combined review.\n332b6c3e31c704aaa070893bcd6e75cf8ee573be integrated in release/0.1.0. At 08a7f41b the locked library and service passed 187 tests including 11 documentation examples. The library dependency tree contains one package. Both formatting checks passed. Exercised all six CI scripts with 27 positive and negative controls. Hosted runs remain a separate merge gate. This candidate covers source distribution only.",
+  "paths": [
+    ".github/workflows/contracts.yml",
+    "CHANGELOG-0.1.md",
+    "Cargo.toml",
+    "HANDOFF.md",
+    "README.md",
+    "docs/verification.md"
+  ],
+  "prs": [],
+  "repos": [
+    "Densetsu152637/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "few-medium",
+  "status": "done",
+  "title": "Check the embedded crate and optional service as one release candidate",
+  "tree": "TRAIN-01"
+}

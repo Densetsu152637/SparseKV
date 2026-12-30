@@ -1,0 +1,78 @@
+{
+  "acceptance": [
+    {
+      "done": true,
+      "origin": "WS-API",
+      "text": "An authenticated loopback client replays the key trace and both cache modes, and reconstructs a binary result larger than one chunk exactly once in sequence. A bounded read streams only after successful execution."
+    },
+    {
+      "done": true,
+      "origin": "WS-API",
+      "text": "Unknown versions and unauthenticated upgrades, malformed or oversized frames and duplicate active IDs cannot reach a new mutation. Errors are stable and redacted."
+    },
+    {
+      "done": true,
+      "origin": "WS-API",
+      "text": "A cancelled or disconnected stream releases capacity and cannot keep producing data. A saturated or non-reading peer cannot prevent a second admitted client from completing."
+    },
+    {
+      "done": true,
+      "origin": "WS-API",
+      "text": "Save a tested mapping of embedded, HTTP and WebSocket operations, errors, ordering, compatibility and timeout semantics. The service remains opt-in."
+    },
+    {
+      "done": true,
+      "origin": "WS-API",
+      "text": "Reject aggregate input above the stream limit even when each frame fits. No mutation occurs for truncated, duplicated or out-of-order input. An exactly fitting multi-frame write commits once."
+    },
+    {
+      "done": true,
+      "origin": "WS-API",
+      "text": "A disconnect after dispatch frees transport capacity and retains the independent unresolved key fence until reconciliation. Repeat the HTTP late-completion and zero-duplicate-write cases."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "HTTP-API"
+  ],
+  "forest": "F-WS-API",
+  "group": "Service",
+  "id": "WS-API",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Reuse HTTP admission policy, versioned operations, typed failures and limits. Implement an authenticated WebSocket upgrade with binary frames, correlated ordered chunks, explicit completion and cancellation. Never expose partial results from a failed database operation. Bound peers and retained state independently, free it on disconnect or timeout and define retry semantics. Document message layouts with a runnable client example or test. Keep packaging and actual ECS validation separate. Only transport resources are cancelled on disconnect. A committed or uncertain source effect survives the loss of its transport. Update README, ROADMAP and HANDOFF with the actual implementation boundary, embedded and wire test commands and the remaining engine gates.\nf2026a0023da13be56cca2493fd15006eff60a2f integrated in release/0.1.0. Joined at cffad653. All 27 WebSocket and 26 HTTP tests plus the service documentation example passed offline, including pipelined tails, disconnect, cancellation, aggregate frames and late completion.",
+  "paths": [
+    "HANDOFF.md",
+    "README.md",
+    "ROADMAP.md",
+    "docs/http.md",
+    "docs/websocket.md",
+    "service/Cargo.lock",
+    "service/Cargo.toml",
+    "service/src/http.rs",
+    "service/src/http/access.rs",
+    "service/src/http/server.rs",
+    "service/src/lib.rs",
+    "service/src/stream.rs",
+    "service/src/ws.rs",
+    "service/src/ws/peer.rs",
+    "service/tests/common/mod.rs",
+    "service/tests/http.rs",
+    "service/tests/http/regressions.rs",
+    "service/tests/websocket.rs",
+    "service/tests/websocket/client.rs",
+    "service/tests/websocket/failures.rs",
+    "service/tests/websocket/lifecycle.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": true,
+  "securityReason": "Auth, bounded protocol decoding and resource use across a process boundary",
+  "size": "large",
+  "status": "done",
+  "title": "Stream bounded request and response data over WebSockets",
+  "tree": "WS-API"
+}

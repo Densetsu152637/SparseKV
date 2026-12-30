@@ -3,7 +3,7 @@
     {
       "done": false,
       "origin": "ECS-00",
-      "text": "A compatibility record identifies one available, approved Farwake ECS revision and the exact crate features used for storage."
+      "text": "The compatibility record identifies an owner-approved published Farwake release, its tag, peeled Git commit, crate manifest, effective features and license. At that exact pin the named Kernel and storage consumers both execute and pass. A development candidate or empty release scan cannot satisfy this check."
     },
     {
       "done": false,
@@ -28,7 +28,7 @@
   "id": "ECS-00",
   "issues": [],
   "kind": "input",
-  "notes": "Record the actual upstream interface, approved revision, effective feature set and stage guarantees before integration. Keep this input pending while the evidence is unavailable. Additional runtimes, component address stability, indexed groups and automatic regrouping can be verified later. KV-01, KV-02 and SQL preparation can proceed independently.",
+  "notes": "Record the actual upstream interface, approved revision, effective feature set and stage guarantees before integration. Keep this input pending while the evidence is unavailable. Additional runtimes, component address stability, indexed groups and automatic regrouping can be verified later. KV-01, KV-02 and SQL preparation can proceed independently. Keep local compatibility evidence provisional. Verify release identity independently after the release import workflow has run.",
   "paths": [
     "docs/ecs-compatibility.md"
   ],
@@ -39,6 +39,6 @@
   "security": false,
   "securityReason": "",
   "size": null,
-  "status": "pending",
+  "status": "in progress",
   "title": "Verify the minimum Farwake ECS storage contract"
 }

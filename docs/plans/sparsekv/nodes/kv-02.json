@@ -1,22 +1,22 @@
 {
   "acceptance": [
     {
-      "done": false,
+      "done": true,
       "origin": "KV-02",
       "text": "A fixture maps binary keys and payloads, integer revisions and optional deadlines to documented column types."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "KV-02",
       "text": "The projection test distinguishes a missing optional component from a present zero or empty value."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "KV-02",
       "text": "Invalid field names, duplicate bindings and incompatible types each produce a catalog error."
     },
     {
-      "done": false,
+      "done": true,
       "origin": "KV-02",
       "text": "A changed field type invalidates the prior catalog identity in the version test."
     }
@@ -31,7 +31,7 @@
   "id": "KV-02",
   "issues": [],
   "kind": "pr",
-  "notes": "Use SparseKV identifiers and stable logical types. Keep physical row locations and executor handles private. Test the catalog against synthetic records before integrating ECS. The catalog is the sole allow-list for queryable fields.",
+  "notes": "Use SparseKV identifiers and stable logical types. Keep physical row locations and executor handles private. Test the catalog against synthetic records before integrating ECS. The catalog is the sole allow-list for queryable fields.\nb00d805902974abc8c0fe17a18c56c8fd4488d14 integrated in release/0.1.0. Independent review complete. Rust offline passed 13 catalog, 10 key contract and 2 documentation tests.",
   "paths": [
     "docs/catalog.md",
     "src/catalog.rs",
@@ -46,7 +46,7 @@
   "security": false,
   "securityReason": "",
   "size": "few-medium",
-  "status": "pending",
+  "status": "done",
   "title": "Describe typed components in a versioned read catalog",
   "tree": "KV-02"
 }

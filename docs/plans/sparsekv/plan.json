@@ -2,88 +2,148 @@
   "forestBase": 1,
   "forests": [
     {
+      "id": "F-CACHE-API",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Coordinate write-aside and write-through with a caller-supplied source"
+    },
+    {
+      "id": "F-CLUSTER-API",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Route tenant keys to virtual shards and fence stale owners at commit"
+    },
+    {
+      "id": "F-CLUSTER-SERVICE",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Exercise clustered point operations through both service adapters"
+    },
+    {
       "id": "F-ECS-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Store live records in Farwake archetypes"
     },
     {
       "id": "F-ECS-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Verify optional indexes and regrouping across ECS runtimes"
+    },
+    {
+      "id": "F-ECS-IMPORT",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Track published Farwake ECS versions with Cargo and Dependabot"
+    },
+    {
+      "id": "F-ECS-READ",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Read keyed SQL projections from actual ECS rows"
+    },
+    {
+      "id": "F-ECS-STAGE",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Run private storage traces on a verified Farwake candidate"
+    },
+    {
+      "id": "F-HTTP-API",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Serve versioned HTTP requests over the embedded contract"
     },
     {
       "id": "F-KV-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Define key operations and a deterministic reference trace"
     },
     {
       "id": "F-KV-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Describe typed components in a versioned read catalog"
     },
     {
       "id": "F-KV-03",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Make conditional writes, expiry and capacity atomic"
     },
     {
       "id": "F-PERF-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Measure prepared lookups and metrics under bounded load"
+    },
+    {
+      "id": "F-READ-API",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Publish typed prepared read and resource contracts for embedded consumers"
     },
     {
       "id": "F-RUST-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Expose an embedded database with an explicit restart policy"
     },
     {
       "id": "F-SNAP-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Read a bounded consistent view of typed components"
     },
     {
       "id": "F-SQL-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Prepare typed read-only scripts with bounded planning"
     },
     {
       "id": "F-SQL-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Execute prepared hot-path reads against a single view"
     },
     {
       "id": "F-SQL-03",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Compute bounded aggregate metrics over live components"
     },
     {
       "id": "F-SVC-01",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Host the embedded backend behind a private local protocol"
     },
     {
       "id": "F-SVC-02",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Package an isolated service with bounded startup and shutdown"
     },
     {
       "id": "F-SVC-03",
       "pinned": false,
-      "repo": "local/SparseKV",
+      "repo": "Densetsu152637/SparseKV",
       "title": "Replay the same key and SQL traces through both entry points"
+    },
+    {
+      "id": "F-TRAIN-01",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Check the embedded crate and optional service as one release candidate"
+    },
+    {
+      "id": "F-WS-API",
+      "pinned": false,
+      "repo": "Densetsu152637/SparseKV",
+      "title": "Stream bounded request and response data over WebSockets"
     }
   ],
   "gates": [],
@@ -110,6 +170,10 @@
     }
   ],
   "moves": [],
+  "repoAliases": {
+    "Densetsu152637/SparseKV": "Densetsu152637/SparseKV",
+    "local/SparseKV": "Densetsu152637/SparseKV"
+  },
   "revisions": [
     {
       "date": "2026-12-29",
@@ -210,6 +274,162 @@
       "note": "replaced SVC-03 check 10",
       "op": "replace-check",
       "rev": 13
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-CACHE-API with CACHE-API",
+      "op": "forest-add",
+      "rev": 14
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-READ-API with READ-API",
+      "op": "forest-add",
+      "rev": 15
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-HTTP-API with HTTP-API",
+      "op": "forest-add",
+      "rev": 16
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-WS-API with WS-API",
+      "op": "forest-add",
+      "rev": 17
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-TRAIN-01 with TRAIN-01",
+      "op": "forest-add",
+      "rev": 18
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-ECS-IMPORT with ECS-IMPORT",
+      "op": "forest-add",
+      "rev": 19
+    },
+    {
+      "check": 1,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 1",
+      "op": "replace-check",
+      "rev": 20
+    },
+    {
+      "check": 2,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 2",
+      "op": "replace-check",
+      "rev": 21
+    },
+    {
+      "check": 3,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 3",
+      "op": "replace-check",
+      "rev": 22
+    },
+    {
+      "check": 4,
+      "date": "2026-12-29",
+      "node": "ECS-IMPORT",
+      "note": "replaced ECS-IMPORT check 4",
+      "op": "replace-check",
+      "rev": 23
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-CLUSTER-API with CLUSTER-API",
+      "op": "forest-add",
+      "rev": 24
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-CLUSTER-SERVICE with CLUSTER-SERVICE",
+      "op": "forest-add",
+      "rev": 25
+    },
+    {
+      "check": 1,
+      "date": "2026-12-29",
+      "node": "CLUSTER-API",
+      "note": "replaced CLUSTER-API check 1",
+      "op": "replace-check",
+      "rev": 26
+    },
+    {
+      "check": 3,
+      "date": "2026-12-29",
+      "node": "CLUSTER-API",
+      "note": "replaced CLUSTER-API check 3",
+      "op": "replace-check",
+      "rev": 27
+    },
+    {
+      "check": 4,
+      "date": "2026-12-29",
+      "node": "CLUSTER-API",
+      "note": "replaced CLUSTER-API check 4",
+      "op": "replace-check",
+      "rev": 28
+    },
+    {
+      "check": 5,
+      "date": "2026-12-29",
+      "node": "CLUSTER-API",
+      "note": "replaced CLUSTER-API check 5",
+      "op": "replace-check",
+      "rev": 29
+    },
+    {
+      "check": 2,
+      "date": "2026-12-29",
+      "node": "CLUSTER-SERVICE",
+      "note": "replaced CLUSTER-SERVICE check 2",
+      "op": "replace-check",
+      "rev": 30
+    },
+    {
+      "check": 3,
+      "date": "2026-12-29",
+      "node": "CLUSTER-SERVICE",
+      "note": "replaced CLUSTER-SERVICE check 3",
+      "op": "replace-check",
+      "rev": 31
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-ECS-STAGE with ECS-STAGE",
+      "op": "forest-add",
+      "rev": 32
+    },
+    {
+      "check": 1,
+      "date": "2026-12-29",
+      "node": "ECS-00",
+      "note": "replaced ECS-00 check 1",
+      "op": "replace-check",
+      "rev": 33
+    },
+    {
+      "check": 5,
+      "date": "2026-12-29",
+      "node": "ECS-01",
+      "note": "replaced ECS-01 check 5",
+      "op": "replace-check",
+      "rev": 34
+    },
+    {
+      "date": "2026-12-29",
+      "note": "added forest F-ECS-READ with ECS-READ",
+      "op": "forest-add",
+      "rev": 35
     }
   ],
   "schema": 3,

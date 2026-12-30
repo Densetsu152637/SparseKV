@@ -1,0 +1,63 @@
+{
+  "acceptance": [
+    {
+      "done": true,
+      "origin": "CACHE-API",
+      "text": "A downstream test with an independent fake origin proves write-aside never invokes the source writer. Confirmed put and delete invalidate by default and explicit refresh accepts canonical data only."
+    },
+    {
+      "done": true,
+      "origin": "CACHE-API",
+      "text": "Write-through put and delete invoke the source exactly once, distinguish a definite rejection from an unknown outcome, and report a committed source write separately if cache publication fails."
+    },
+    {
+      "done": true,
+      "origin": "CACHE-API",
+      "text": "A stale fill loses to intervening writes, expiry or invalidation, including delete and reinsertion. Readers cannot observe an old value while a write is active or unresolved."
+    },
+    {
+      "done": true,
+      "origin": "CACHE-API",
+      "text": "Abandoning an intent or losing a response leaves only that key fenced. Explicit reconciliation from a known authoritative result repairs or invalidates the cache without another source write."
+    },
+    {
+      "done": true,
+      "origin": "CACHE-API",
+      "text": "Tests distinguish capacity exhaustion from misses and prove checked generation exhaustion or bounded admission never silently evicts a live fence. Independent keys continue when permitted."
+    },
+    {
+      "done": true,
+      "origin": "CACHE-API",
+      "text": "After reconciliation, a late completion for an abandoned generation cannot publish or clear a newer intent or invoke the source twice."
+    }
+  ],
+  "aliases": [],
+  "blockedReason": "",
+  "depends": [
+    "KV-02"
+  ],
+  "forest": "F-CACHE-API",
+  "group": "Embedding",
+  "id": "CACHE-API",
+  "issues": [],
+  "kind": "pr",
+  "notes": "Use the embedded key interface after KV-02 registers the catalog in the library root. The application supplies the source and serialization. Write-aside begins an exclusive key intent before an external write. Completion can invalidate or publish confirmed canonical data. Write-through invokes the source once. A key must stay fenced through ambiguity, cancellation or an abandoned intent. Issue unique fill tokens so an old concurrent reader cannot undo invalidation even across delete and reinsertion. Document scope, bounded coordination state, process loss, single-coordinator assumptions and how callers resolve uncertainty. No claims of atomic cross-store commit or durable replay. No network or storage dependencies.\n5a7afa6674b8c9fce747078b48b7799b15440697 integrated in release/0.1.0. Independent review complete. Eighteen consumer tests and six documentation tests passed. The caller supplies an authoritative source and must settle unknown writes.",
+  "paths": [
+    "docs/cache.md",
+    "src/cache/mod.rs",
+    "src/cache/source.rs",
+    "src/lib.rs",
+    "tests/cache.rs",
+    "tests/cache/fixtures.rs"
+  ],
+  "prs": [],
+  "repos": [
+    "local/SparseKV"
+  ],
+  "security": false,
+  "securityReason": "",
+  "size": "large",
+  "status": "done",
+  "title": "Coordinate write-aside and write-through with a caller-supplied source",
+  "tree": "CACHE-API"
+}
